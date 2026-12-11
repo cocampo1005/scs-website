@@ -1,0 +1,5 @@
+# Text files are checked out with LF everywhere. Tests compare exact
+# multi-line strings (the plain-text email in particular), and a Windows
+# checkout with core.autocrlf would otherwise turn them into CRLF, so the
+# tests would fail and builds would differ between machines.
+* text=auto eol=lf

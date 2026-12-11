@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { INQUIRY_SERVICE_IDS } from "../content/contactForm";
 import { COMPANY_MAX, EMAIL_MAX, MESSAGE_MAX, NAME_MAX } from "../utils/contactValidation";
 import { TURNSTILE_ACTION } from "../utils/turnstile";
+import { SERVICE_IDS } from "../../server/contact/services.js";
+import * as serverRules from "../../server/contact/validator.js";
 
 const root = resolve(__dirname, "../..");
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
@@ -16,37 +18,28 @@ function* files(dir: string): Generator<string> {
   }
 }
 
-// The form's rules exist twice, in TypeScript and in PHP. These keep the two
-// copies from drifting apart.
+// The form's rules exist twice, in the browser (TypeScript) and in the Node
+// server. These keep the two copies from drifting apart.
 describe("the browser and the server agree", () => {
   it("on the services the form may send", () => {
-    const php = read("server/src/Services.php");
-    const ids = [...php.matchAll(/^\s+'([a-z-]+)' => \[/gm)].map((m) => m[1]);
-    expect(ids).toEqual([...INQUIRY_SERVICE_IDS]);
+    expect(SERVICE_IDS).toEqual([...INQUIRY_SERVICE_IDS]);
   });
 
   it("on the field limits", () => {
-    const php = read("server/src/ContactValidator.php");
-    const limit = (name: string) => Number(php.match(new RegExp(`const ${name} = (\\d+);`))?.[1]);
-    expect({
-      NAME_MAX: limit("NAME_MAX"),
-      EMAIL_MAX: limit("EMAIL_MAX"),
-      COMPANY_MAX: limit("COMPANY_MAX"),
-      MESSAGE_MAX: limit("MESSAGE_MAX"),
-    }).toEqual({ NAME_MAX, EMAIL_MAX, COMPANY_MAX, MESSAGE_MAX });
+    const { NAME_MAX: name, EMAIL_MAX: email, COMPANY_MAX: company, MESSAGE_MAX: message } = serverRules;
+    expect({ NAME_MAX: name, EMAIL_MAX: email, COMPANY_MAX: company, MESSAGE_MAX: message }).toEqual({ NAME_MAX, EMAIL_MAX, COMPANY_MAX, MESSAGE_MAX });
   });
 
   it("on the error messages", () => {
-    const php = read("server/src/ContactValidator.php");
+    const server = read("server/contact/validator.js");
     const ts = read("src/utils/contactValidation.ts");
-    const messages = [...php.matchAll(/\$errors\['\w+'\] = '([^']+)';/g)].map((m) => m[1]!);
+    const messages = [...server.matchAll(/errors\.\w+ = "([^"]+)";/g)].map((m) => m[1]!);
     expect(messages.length).toBeGreaterThanOrEqual(8);
     for (const message of messages) expect(ts, message).toContain(`"${message}"`);
   });
 
   it("on the Turnstile action", () => {
-    expect(read("server/config.example.php")).toContain(`'action' => '${TURNSTILE_ACTION}'`);
-    expect(read("server/src/Config.php")).toContain(`$turnstile['action'] ?? '${TURNSTILE_ACTION}'`);
+    expect(read("server/contact/config.js")).toContain(`turnstileAction: "${TURNSTILE_ACTION}"`);
   });
 });
 
@@ -67,10 +60,11 @@ describe("secrets and test keys", () => {
     expect(read("src/utils/turnstile.ts")).toMatch(/import\.meta\.env\.DEV \? TURNSTILE_TEST_SITE_KEY : ""/);
   });
 
-  it("the release check refuses a build without a real site key", () => {
-    const check = read("scripts/check-release.mjs");
-    expect(check).toContain("VITE_TURNSTILE_SITE_KEY");
-    expect(check).toMatch(/test key/i);
+  it("production refuses Cloudflare's test keys, and every build is checked for secrets", () => {
+    expect(read("server/contact/config.js")).toMatch(/VITE_TURNSTILE_SITE_KEY \(a Cloudflare test key\)/);
+    expect(read("server/contact/config.js")).toContain('testSecret && (config.transport === "smtp" || production)');
+    const pkg = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
+    expect(pkg.scripts.build).toContain("check-dist.mjs");
   });
 });
 
@@ -90,9 +84,9 @@ describe("no Google Ads integration remains", () => {
   });
 
   it("in the server code", () => {
-    for (const file of [...files("server/src"), "server/bootstrap.php", "server/config.example.php", "public/api/contact.php"]) {
-      expect(read(file), file).not.toMatch(ADS);
-    }
+    const server = [...files("server")].filter((f) => /\.js$/.test(f) && !/\.test\.js$|\/(var|vendor|node_modules)\//.test(f));
+    expect(server.length).toBeGreaterThan(10);
+    for (const file of server) expect(read(file), file).not.toMatch(ADS);
   });
 
   it("and the consent module that existed only for it is gone", () => {

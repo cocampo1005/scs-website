@@ -3,21 +3,22 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "vite",
     "dev:api": "node scripts/dev-api.mjs",
-    "build": "vite build",
-    "build:release": "node scripts/check-release.mjs && vite build",
-    "build:e2e": "vite build --mode e2e --outDir dist-e2e",
-    "email:preview": "php server/tools/preview-emails.php",
-    "package:release": "node scripts/package-release.mjs",
+    "build": "vite build && node scripts/check-dist.mjs dist",
+    "build:e2e": "vite build --mode e2e --outDir dist-e2e && node scripts/check-dist.mjs dist-e2e",
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "email:preview": "node server/tools/preview-emails.js",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:php": "composer --working-dir=server test",
     "e2e": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run test:php && npm run build && npm run e2e",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run e2e",
     "typecheck": "tsc -p tsconfig.json",
     "lighthouse": "node scripts/lighthouse.mjs",
     "models:optimize": "node scripts/optimize-models.mjs"
@@ -29,6 +30,7 @@
     "@tailwindcss/vite": "^4.0.14",
     "framer-motion": "^12.23.24",
     "lucide-react": "^0.544.0",
+    "nodemailer": "^10.6.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-phone-input-2": "^2.15.1",
@@ -49,7 +51,7 @@
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
-    "@vitest/coverage-v8": "^3.2.7",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.21.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.1.0",
@@ -59,7 +61,15 @@
     "lighthouse": "^13.6.0",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.32.1",
-    "vite": "^6.2.0",
-    "vitest": "^3.2.7"
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@donmccurdy/caporal": {
+      "glob": "^14.0.9"
+    },
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.9"
+    }
   }
 }

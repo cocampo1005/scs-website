@@ -41,3 +41,6 @@ coverage
 # Release archives (scripts/package-release.mjs)
 release
 lighthouse-report
+
+# Contact endpoint runtime data: SQLite rate limits, dev outbox, previews
+/var

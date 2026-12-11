@@ -168,4 +168,20 @@ describe("TurnstileWidget", () => {
     render(<TurnstileWidget onToken={() => {}} />);
     await waitFor(() => expect(api.options?.sitekey).toBe("0x4AAAAAAA-site-key"));
   });
+
+  it("prefers the site key the server puts in the page", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "");
+    const meta = document.createElement("meta");
+    meta.name = "scs-turnstile-site-key";
+    meta.content = "0x4AAAAAAA-served-key";
+    document.head.appendChild(meta);
+    try {
+      const api = installTurnstile();
+      render(<TurnstileWidget onToken={() => {}} />);
+      await waitFor(() => expect(api.options?.sitekey).toBe("0x4AAAAAAA-served-key"));
+    } finally {
+      meta.remove();
+    }
+  });
 });

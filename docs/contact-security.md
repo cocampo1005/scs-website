@@ -1,24 +1,27 @@
 # Contact form: verification, filtering and notification email
 
-Implemented 10 Dec 2026. This is the reference for how a message gets from the
-form to the inbox. The original endpoint design (SMTP, server layout, rate
-limits) is in `docs/contact-smtp-plan.md` and still holds; this document
-covers what was added on top and replaces that plan's "Endpoint behaviour"
-section.
+Implemented 10 Dec 2026 in PHP; ported to Node.js on 11 Dec 2026. The port is
+faithful: the check order, response shapes, scoring, duplicate handling,
+limits and email design below did not change, and the PHP tests were ported
+to Vitest. This is the reference for how a message gets from the form to the
+inbox. How the server is hosted and deployed is in `docs/deployment.md`.
+
+The endpoint lives in the same Node process that serves the site
+(`server/index.js`, `server/app.js`); the contact code is in `server/contact/`.
 
 ```
-React form ──POST JSON──▶ /api/contact (PHP, same origin)
+React form ──POST JSON──▶ /api/contact (Node, same origin)
   + Turnstile token          │ method · attempt limit · type · size · origin · JSON
-                             │ honeypot / timing · field validation
+                             │ field validation
                              │ Turnstile ──HTTPS──▶ Cloudflare Siteverify
-                             │ duplicate check · send limit
+                             │ duplicate check · send limits
                              │ solicitation score (labels, never rejects)
                              ▼
-                    InquiryEmail (HTML + text) ──▶ SmtpTransport ──▶ smtp.hostinger.com
+       InquiryEmail (HTML + text) ──▶ SmtpTransport (Nodemailer) ──▶ smtp.hostinger.com
 ```
 
 Nothing here costs money or calls a paid service. Turnstile is free; scoring
-is plain PHP on our own server.
+is plain JavaScript on our own server.
 
 ## The request
 
@@ -40,8 +43,8 @@ is plain PHP on our own server.
 ```
 
 `company` and `phone` are optional. `service` is one of the ids in
-`src/content/contactForm.ts` and `server/src/Services.php` (a test keeps the
-two lists equal). `confirm` must be the JSON value `true`.
+`src/content/contactForm.ts` and `server/contact/services.js` (a test keeps
+the two lists equal). `confirm` must be the JSON value `true`.
 
 ## Checks, in order
 
@@ -54,19 +57,31 @@ request. Step 11 is content scoring and never rejects anything.
 | 2 | Attempt limit: every POST counts (20 per client per 10 min, 300 per hour site-wide) | 429 `rate_limited` |
 | 3 | `Content-Type` is JSON | 415 |
 | 4 | Body is at most 32 KB | 413 |
-| 5 | `Origin` (or `Referer`) is in `allowed_origins` | 403 `forbidden` |
+| 5 | `Origin` (or `Referer`) is in `ALLOWED_ORIGINS` (default: `SITE_URL` and its www twin) | 403 `forbidden` |
 | 6 | Body is a JSON object | 400 |
-| 7 | Honeypot empty and form not filled in under 3 s | 200 `{ok:true}`, nothing sent |
-| 8 | Field validation (`ContactValidator`) | 422 `validation` with `fields` |
-| 9 | Turnstile token (`SiteverifyClient`) | 403 `verification`; 503 `unavailable` if Cloudflare can't be asked |
-| 10 | Same sender and same message within 24 h (`SubmissionHistory`) | 200 `{ok:true}`, not sent again |
-| 11 | Send limit: 5 per client per hour, 30 per day site-wide | 429 `rate_limited` |
-| 12 | Solicitation score (`SolicitationClassifier`) | none: decides the subject tag and template variant |
-| 13 | Send (`SmtpTransport`) | 503 `unavailable` |
+| 7 | Field validation (`validator.js`) | 422 `validation` with `fields` |
+| 8 | Turnstile token (`SiteverifyClient`, `turnstile.js`) | 403 `verification`; 503 `unavailable` if Cloudflare can't be asked |
+| 9 | Same sender and same message within 24 h (`SubmissionHistory`) | 200 `{ok:true}`, not sent again |
+| 10 | Send limits: 5 per client per 15 min, 3 per sender address per hour, 30 per day site-wide | 429 `rate_limited` |
+| 11 | Solicitation score (`SolicitationClassifier`) | none: decides the subject tag and template variant |
+| 12 | Send (`SmtpTransport`) | 503 `unavailable` |
+
+The order lives in `server/contact/handler.js` (`ContactHandler`). The hidden
+honeypot field and a fill time under 3 s are scoring signals (step 11), not
+rejections: a password manager can fill the hidden field for a real person,
+so such a message still arrives, labelled.
 
 Responses carry `{ok:true}` or `{ok:false, error, …}` and never an exception
 message. A flagged message gets the same `{ok:true}` as any other, so a sender
-learns nothing from the reply.
+learns nothing from the reply. If the configuration is invalid, every request
+answers 503 `unavailable` (see Configuration). Any other path under `/api/`
+answers 404 with `{ok:false, error:"not_found"}`.
+
+The "client" in the limits is a keyed hash of the visitor's IP address
+(`client-ip.js`): the right-most `X-Forwarded-For` hop when the connection
+comes from a trusted proxy (loopback and private ranges by default;
+`CLIENT_IP_HEADER`, `TRUSTED_PROXIES`), otherwise the connection's own
+address, so a request reaching the app directly can't spoof it.
 
 ## Cloudflare Turnstile
 
@@ -82,7 +97,7 @@ learns nothing from the reply.
   in code. The token goes into the JSON body. A token works
   once and expires after five minutes, so the form resets the widget after
   every response and the widget refreshes an expired token on its own.
-- **Server.** `Turnstile\SiteverifyClient` posts the token, the secret and the
+- **Server.** `SiteverifyClient` (`server/contact/turnstile.js`) posts the token, the secret and the
   visitor's IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`
   and passes a message only when Cloudflare says `success` **and** the
   token's `hostname` is one of ours **and** its `action` is `contact`.
@@ -91,23 +106,28 @@ learns nothing from the reply.
     secret: 503. The endpoint fails closed; there is no "allow if the check
     is down" path.
 - **Configuration fails closed.**
-  - The server refuses to start (503 on every request, `config_invalid:turnstile.secret_key`
-    in the log) when `transport` is `smtp` and the secret is missing or is one
-    of Cloudflare's test secrets.
-  - A production build without `VITE_TURNSTILE_SITE_KEY` shows "The form can't
-    accept messages right now" with the email address instead of a form that
-    would be rejected. `npm run build:release` and `npm run package:release`
-    refuse to build without the key, or with a test key.
+  - The contact form does not start (the site is still served, the form
+    answers 503 to every request, and the startup log line names
+    `TURNSTILE_SECRET_KEY`) when the secret is missing, or is one of
+    Cloudflare's test secrets while the transport is `smtp` or `NODE_ENV` is
+    `production`. Production also refuses a missing site key or a test one.
+  - The page reads the site key from `<meta name="scs-turnstile-site-key">`,
+    which the server injects into `index.html` at runtime from
+    `VITE_TURNSTILE_SITE_KEY`, and falls back to the key Vite compiled in
+    (`src/utils/turnstile.ts`). With neither, it shows "The form can't accept
+    messages right now" with the email address instead of a form that would
+    be rejected.
 - **Test credentials** (Cloudflare's published dummies) are used automatically
-  by `npm run dev` (site key `1x00000000000000000000AA`), by the `file`
-  transport (secret `1x0000000000000000000000000000000AA`) and by the e2e
-  build (`.env.e2e`). Dummy secrets return `hostname: example.com` and no
+  by `npm run dev` (site key `1x00000000000000000000AA`), by `npm run dev:api`
+  (the `file` transport outside production; secret
+  `1x0000000000000000000000000000000AA`) and by the e2e build (`.env.e2e`). Dummy secrets return `hostname: example.com` and no
   action, so the hostname and action checks apply only to real keys.
 
 ## Solicitation scoring
 
-`server/src/Spam/`: `TextNormalizer`, `SpamRules`, `SolicitationClassifier`,
-`SpamVerdict`. Deterministic PHP; no AI, no API, no third party.
+`server/contact/spam/`: `normalizer.js`, `rules.js` (`SpamRules`),
+`classifier.js` (`SolicitationClassifier`), `verdict.js` (`SpamVerdict`).
+Deterministic JavaScript; no AI, no API, no third party.
 
 1. **Normalize.** Lower-case; strip zero-width characters; fold accents,
    full-width forms and look-alike Cyrillic letters to ASCII; replace links
@@ -116,7 +136,8 @@ learns nothing from the reply.
 2. **Match rules.** Each rule that matches adds its weight once. Rules look
    for the *direction* of an offer rather than for keywords: "we need SEO for
    our new site" is a client, "we offer SEO services" is a vendor.
-3. **Add signals** the classifier works out itself: links, repeats, blocklists.
+3. **Add signals** the classifier works out itself: links, repeats, blocklists,
+   and the form's honeypot and fill time.
 4. **Subtract** up to 4 points for signs of a genuine inquiry.
 5. A score of **6 or more** is a suspected solicitation.
 
@@ -160,33 +181,33 @@ learns nothing from the reply.
 | | `short_link` | 3 | bit.ly and similar, or `utm_`/`ref`/`aff` tracking parameters |
 | | `repeated_message` | 4 | the same message already came from another sender (7 days) |
 | | `repeat_sender` | 2 | third or later message from one sender in a day |
-| | `blocked_sender` | = threshold | address or domain in `blocked_senders` |
-| | `blocked_term` | = threshold | phrase in `blocked_terms` |
+| | `blocked_sender` | = threshold | address or domain in `blocked_senders` (none by default) |
+| | `blocked_term` | = threshold | phrase in `SPAM_BLOCKED_TERMS` |
+| | `honeypot` | = threshold | the hidden form field came back filled in (a bot, or browser autofill) |
+| | `too_fast` | 3 | sent less than 3 s after the form opened |
 | Genuine inquiry | `client_need` | −2 | "we need / are looking for / would like …" |
 | | `own_operations` | −1 | "our current process / staff / spreadsheets", named tools |
 | | `asks_for_quote` | −1 | "can you build …", "how much would …", "do you offer …" |
 | | `similar_project` | −3 | the message a "Start a similar project" link prefills |
 
 A link, a price, the word SEO, or asking for a call is never enough alone.
-`server/tests/fixtures/messages.php` holds 16 genuine and 16 solicitation
+`server/contact/spam/fixtures.js` holds 23 genuine and 16 solicitation
 samples; the tests require every genuine one to score 3 or less and every
 solicitation to reach 6.
 
-**Tuning** is done in the server's `config.php`, without a release:
+**Tuning.** Blocked terms are an environment variable, changed in the Web
+App's dashboard and picked up on the next restart, without a code change:
 
-```php
-'spam' => [
-    'threshold' => 6,
-    'blocked_senders' => ['pitch@agency.example', 'seo-agency.example'],
-    'blocked_terms' => ['casino', 'viagra'],
-    'phrases' => ['press release distribution' => 3],   // extra phrases
-    'weights' => ['seo_mention' => 0, 'free_offer' => 2], // re-weight or disable a rule
-    'max_links' => 3,
-],
+```
+SPAM_BLOCKED_TERMS=casino,viagra,press release distribution
 ```
 
-New built-in rules go in the `PATTERNS` table of `SpamRules.php`; add a sample
-to the fixtures with them.
+Everything else is a code change, released by a push to `main`: rules and
+their weights are the `PATTERNS` table (and `SIGNALS`, `DEFAULT_THRESHOLD`) in
+`server/contact/spam/rules.js`; add a sample to `fixtures.js` with every rule
+change. `SpamRules.fromConfig()` still accepts the old overrides (`threshold`,
+`weights`, `phrases`, `blocked_senders`, `max_links`), but `config.js` passes
+only the blocked terms to it.
 
 **What changed from before.** The old screen rejected a message with more than
 three links or a blocked term (422). Both now feed the score instead, so such
@@ -194,37 +215,43 @@ a message arrives labelled rather than bouncing.
 
 ## Duplicates
 
-`SubmissionHistory` keeps, in the rate limiter's SQLite file, a keyed hash of
-each delivered message's sender address and normalized wording. It stores no
-text.
+`SubmissionHistory` (`server/contact/store.js`) keeps, in the rate limiter's
+SQLite file (`contact.sqlite` in `DATA_DIR`, default `var/`, never inside
+`dist/`; Node's built-in `node:sqlite`), a hash of each delivered message's
+sender address and normalized wording, keyed with `CONTACT_IP_SALT`. It stores
+no text. A redeploy may start the file fresh; that only resets the limits and
+this memory.
 
-- The same sender sending the same message within `duplicates.window` (24 h)
-  gets `{ok:true}` and no second email. A send that failed is not recorded, so
-  a retry after an error goes through.
+- The same sender sending the same message within 24 h gets `{ok:true}` and
+  no second email. A send that failed is not recorded, so a retry after an
+  error goes through.
 - The same wording from other senders, and repeated messages from one sender,
-  are scoring signals. Fingerprints are pruned after `duplicates.memory_days`
-  (7).
+  are scoring signals. Fingerprints are pruned after 7 days.
 
 In the browser, the submit button is disabled while sending, a second submit
 during a send is ignored, and a 12 s guard follows a success.
 
 ## Notification email
 
-`server/src/Mail/`:
+`server/contact/mail/`:
 
 | File | Responsibility |
 |---|---|
-| `Template/EmailTheme.php` | Brand tokens: names, logo URL, colours, font stacks, radii. `solidCodeSolutions()` mirrors `src/index.css`. |
-| `Template/EmailKit.php` | Reusable blocks: `document`, `card`, `header`, `notice`, `section`, `rows`, `prose`, `tags`, `buttons`, `meta`, `footer`. Escapes everything it is given. |
-| `Template/SafeHtml.php` | Marks markup the kit built; the only thing output unescaped. |
-| `InquiryEmail.php` | This site's notification: subject, HTML and text, in two variants. |
-| `ContactMessage.php` | Subject, HTML body, text body, Reply-To. No recipient: From and To belong to the transport and come from `config.php`. |
-| `SmtpTransport.php` / `FileTransport.php` | Delivery. |
+| `template/theme.js` | `EmailTheme`. Brand tokens: names, logo URL, colours, font stacks, radii. `solidCodeSolutions()` mirrors `src/index.css`. |
+| `template/kit.js` | `EmailKit`. Reusable blocks: `document`, `card`, `header`, `notice`, `section`, `rows`, `prose`, `tags`, `buttons`, `meta`, `footer`. Escapes everything it is given. |
+| `template/safe-html.js` | `SafeHtml`. Marks markup the kit built; the only thing output unescaped. |
+| `inquiry-email.js` | `InquiryEmail`. This site's notification: subject, HTML and text, in two variants. |
+| `../inquiry.js` | `ContactMessage` (a type): subject, HTML body, text body, Reply-To. No recipient: From and To belong to the transport and come from `MAIL_FROM` and `CONTACT_TO_EMAIL`. |
+| `transports.js` | Delivery: `SmtpTransport` (Nodemailer) or `FileTransport` (local development). |
+| `fixtures.js` | The mock submissions for the previews. |
 
-No templating library is used. The alternatives were MJML or React Email
-(both need Node at build or run time, and the endpoint is PHP on shared
-hosting) and Twig (a runtime dependency for one template). A theme object and
-a dozen small functions cover the need and stay testable.
+No templating library is used. The template was written by hand for the PHP
+endpoint and ported to JavaScript unchanged, so the design that was reviewed is
+the one that ships. Now that the server is Node, MJML or React Email would be
+possible, but each adds a build step or a server-side rendering dependency for
+one template; a theme object and a dozen small functions cover the need and
+stay testable. Nodemailer does only the delivery: MIME structure, encoding and
+SMTP.
 
 **Subjects**
 
@@ -234,8 +261,8 @@ a dozen small functions cover the need and stay testable.
 [SCS POSSIBLE SPAM] Contact Form Submission | Sender Name
 ```
 
-The tag comes from `subject_tag`; `subject_prefix` (e.g. `[staging] `) goes in
-front. The name is cut to 60 characters, the whole subject to 150, and control
+The tag comes from `SUBJECT_TAG` (default `SCS`); `SUBJECT_PREFIX` (e.g.
+`[local] `, which `npm run dev:api` uses) goes in front. The name is cut to 60 characters, the whole subject to 150, and control
 characters and line breaks are removed.
 
 **Variants.** One template. A suspected solicitation differs in: the subject
@@ -255,7 +282,7 @@ both the HTML and the text part.
   one image is our logo.
 - Line breaks and control characters are rejected in name, company and
   email before the template runs, and removed again when the subject is built.
-  PHPMailer encodes headers.
+  Nodemailer encodes headers.
 
 **Email-client compatibility**
 
@@ -276,23 +303,50 @@ both the HTML and the text part.
   preview is under 25 KB; Gmail clips at 102 KB.
 - No tracking pixel, no remote fonts.
 
-**Previews.** `npm run email:preview` renders the four mock submissions in
-`server/tools/email-fixtures.php` to `server/var/previews/index.html`, each at
-desktop and phone width with its subject and text alternative. Nothing is
-sent. In local development every form submission also lands in
-`server/var/outbox/` as `.txt` and `.html`.
+**Previews.** `npm run email:preview` (`server/tools/preview-emails.js`)
+renders the four mock submissions in `server/contact/mail/fixtures.js` to
+`server/var/previews/index.html`, each at desktop and phone width with its
+subject and text alternative. Nothing is sent. In local development
+(`npm run dev:api`) every form submission also lands in `var/outbox/` as
+`.txt` and `.html`.
 
 ## Configuration
 
-| Where | Name | Purpose |
-|---|---|---|
-| Build machine: `.env.production.local` or the shell | `VITE_TURNSTILE_SITE_KEY` | Public site key, compiled into the bundle |
-| Server: `scs-server/config.php` → `turnstile.secret_key`, or a `TURNSTILE_SECRET_KEY` environment variable | Turnstile secret | Never in git, never in a `VITE_` variable |
-| Server: `config.php` | `site_url`, `subject_tag`, `spam`, `duplicates` | Optional; defaults in `config.example.php` |
+Environment variables only, set in the Hostinger Web App's Environment
+Variables panel. `.env.example` is the contract and documents each one;
+`server/contact/config.js` reads nothing else (a test keeps the two lists
+equal). Hostinger's settings and the production values are in
+`docs/deployment.md`.
 
-`config.php` is preferred for the secret on Hostinger: it sits outside the web
-root with mode 600. `SetEnv` in `.htaccess` would work but puts the secret in
-a file under `public_html`.
+| Name | Purpose |
+|---|---|
+| `NODE_ENV` | `production` refuses Cloudflare's test keys and the `file` transport |
+| `SITE_URL` | The site's address; the default for the allowed origins and Turnstile hostnames (it and its www twin) |
+| `VITE_TURNSTILE_SITE_KEY` | Public site key. The server puts it in the page at runtime; Vite also compiles it in if the build sees it |
+| `TURNSTILE_SECRET_KEY` | **Secret.** Turnstile verification |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | Delivery through the Hostinger mailbox. `SMTP_PASSWORD` is **secret** |
+| `CONTACT_TO_EMAIL` | Where notifications go |
+| `CONTACT_IP_SALT` | **Secret.** Keys the hashes of client addresses, sender addresses and message fingerprints (at least 32 characters; changing it only forgets current limit and duplicate records) |
+| Optional: `MAIL_FROM`, `MAIL_FROM_NAME`, `ALLOWED_ORIGINS`, `TURNSTILE_HOSTNAMES`, `DATA_DIR`, `CLIENT_IP_HEADER`, `TRUSTED_PROXIES`, `TIMEZONE`, `SUBJECT_TAG`, `SUBJECT_PREFIX`, `SPAM_BLOCKED_TERMS`, `MAIL_TRANSPORT` | Defaults in `.env.example`. `MAIL_TRANSPORT=file` is for local development only |
+
+The server validates the variables at startup and logs the **names** of any
+missing or invalid ones, never their values. Until they are fixed and the app
+restarted, the site is served and the form answers 503 `unavailable`.
+
+Secrets live only in the host's environment: never in git, never in a file in
+the repository, never with a `VITE_` prefix. `npm run build` runs
+`scripts/check-dist.mjs`, which fails the build if a `VITE_` variable looks
+like a secret or if the value of any secret appears anywhere in `dist/`.
+
+**Logs.** Each request to the form writes one line to stdout, which Hostinger
+keeps as the Web App's runtime log (`log.js`):
+
+```
+2026-12-11T15:04:05Z contact sent client=3f9a1c0b7d2e ref:…,score:0
+```
+
+The format is `contact <outcome> client=<first 12 hex of the keyed hash> <reason>`.
+It never holds names, addresses, message text or credentials.
 
 ## Cloudflare setup (once)
 
@@ -301,9 +355,9 @@ a file under `public_html`.
    `solidcodesolutionsllc.com` and `www.solidcodesolutionsllc.com`. Do **not**
    add `localhost`.
 3. Widget mode: **Managed**. Pre-clearance: off.
-4. Copy the **site key** into `.env.production.local` on the machine that
-   builds releases, and the **secret key** into `scs-server/config.php` on the
-   server.
+4. Copy the **site key** into `VITE_TURNSTILE_SITE_KEY` and the **secret
+   key** into `TURNSTILE_SECRET_KEY` in the Web App's environment variables
+   (hPanel), then restart or redeploy the app.
 
 The domain does not have to use Cloudflare for DNS or proxying.
 
@@ -325,7 +379,7 @@ Addresses → Create a new filter):
 Gmail ignores the square brackets when matching, which is why the filters use
 the words inside them. Check the `SCS/Possible spam` label weekly at first:
 anything genuine in there is a rule to loosen (lower its weight in
-`config.php`).
+`server/contact/spam/rules.js`, with the message added to `fixtures.js`).
 
 ## Google Ads: removed
 

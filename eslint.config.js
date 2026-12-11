@@ -6,7 +6,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
 export default [
-  { ignores: ['dist', 'dist-e2e', 'playwright-report', 'test-results', 'release', 'server/vendor'] },
+  { ignores: ['dist', 'dist-e2e', 'playwright-report', 'test-results', 'release', 'server/vendor', 'var', 'server/var'] },
   {
     files: ['**/*.{js,jsx}'],
     languageOptions: {
@@ -53,5 +53,10 @@ export default [
     // Node-side config and tests
     files: ['*.config.js', 'scripts/**/*.mjs', 'e2e/**/*.js', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/test/**/*.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
+    // The production server (Hostinger Web App) and its tests: Node only
+    files: ['server/**/*.js', 'scripts/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', globals: globals.node },
   },
 ]

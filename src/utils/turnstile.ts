@@ -10,14 +10,20 @@ export const TURNSTILE_ACTION = "contact";
 
 const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
+/** Set by the Node server from VITE_TURNSTILE_SITE_KEY at runtime (server/app.js) */
+const SITE_KEY_META = "scs-turnstile-site-key";
+
 /**
- * The public site key from VITE_TURNSTILE_SITE_KEY. `npm run dev` falls back
- * to Cloudflare's test key; a production build has no fallback, so a build
- * made without the key shows the form as unavailable instead of quietly
- * running without verification.
+ * The public site key, VITE_TURNSTILE_SITE_KEY. In production the server also
+ * puts it in the page from its runtime environment, so the form works even if
+ * the host's build step didn't see the variable; otherwise the value Vite
+ * compiled in is used. `npm run dev` falls back to
+ * Cloudflare's test key; a production page without a key shows the form as
+ * unavailable instead of quietly running without verification.
  */
 export function turnstileSiteKey(): string {
-  const key = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
+  const served = document.querySelector<HTMLMetaElement>(`meta[name="${SITE_KEY_META}"]`)?.content.trim() ?? "";
+  const key = served || (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
   return key || (import.meta.env.DEV ? TURNSTILE_TEST_SITE_KEY : "");
 }
 

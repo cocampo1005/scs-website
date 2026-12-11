@@ -1,4 +1,5 @@
-/vendor/
+# Email previews written by `npm run email:preview`
 /var/
+# Left over from the retired PHP endpoint on developers' machines; may hold
+# credentials, so never committed
 /config.php
-/.phpunit.cache/

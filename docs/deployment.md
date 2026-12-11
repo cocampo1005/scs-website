@@ -1,188 +1,122 @@
-# Deployment and rollback
+# Deployment
 
-The site is a static build (`dist/`) served by Hostinger (Apache/LiteSpeed,
-`public_html`). Nothing deploys automatically. **Production releases need the
-owner's explicit approval.**
+The site runs on **Hostinger Web App hosting** as one Node.js app, deployed by
+Hostinger's native GitHub integration: **a push to `main` builds and deploys
+production**. There is no GitHub Actions workflow and nothing is uploaded by
+hand. Production releases need the owner's approval before they are pushed.
 
-Releases go **directly to production** (decided 30 Oct 2026: low traffic, so
-no separate staging site). The safety net is the automated checks, a verified
-rollback copy, and a smoke test of the live site right after upload.
-`docs/staging.md` is kept for if a staging site is ever needed. The contact
-endpoint's design is in `docs/contact-smtp-plan.md`.
+## What runs
 
-Server layout:
+`npm run build` makes the static site in `dist/` (Vite) and checks it
+(`scripts/check-dist.mjs`). `npm start` then runs `server/index.js`, a plain
+Node HTTP server that:
 
-```
-/home/u772950047/domains/solidcodesolutionsllc.com/
-├── public_html/   web root (site archive)
-├── scs-server/    contact endpoint code, config.php, var/ (never web-served)
-└── rollback/      previous public_html as a zip (never web-served)
-```
+- serves `dist/` from memory, with long-lived caching for hashed assets,
+  Brotli/gzip compression and security headers;
+- answers every page in the built `sitemap.xml` with the app, and anything
+  else with a real 404 (and the app's Not Found page);
+- redirects old addresses (`/projects?case=…`, retired case studies) with 301s;
+- handles `POST /api/contact` (Turnstile, spam scoring, rate limits, branded
+  HTML email over Hostinger SMTP; design in `docs/contact-security.md`);
+- puts the public Turnstile site key in the page from its environment.
 
-## What production runs today
+It never serves dotfiles (except `.well-known/`), server code or
+configuration, and reads no files at request time.
 
-Verified on 30 Oct 2026:
+## Hostinger settings
 
-- Production serves `index-DUgSiEdw.css` and `index-DOQP6p4d.js` (HTML last
-  modified 20 Feb 2026).
-- Building commit `f154762` (the head of `main`) reproduces the CSS file byte
-  for byte (same content hash). The JS differs only by the EmailJS IDs inlined
-  from `.env.local`.
-- Production therefore equals `main` @ `f154762`, which still loads both 3D
-  scenes from Spline (`prod.spline.design`).
-- The server's existing `.htaccess` cannot be read over HTTP (403). Download it
-  from hPanel before the first release.
+hPanel → Websites → the Web App → Settings / Deployments:
 
-## What a release from `scs-2.0` changes
-
-Range `f154762..scs-2.0` changes 60 files in `src/`, `public/` and
-`index.html`. Visitor-facing changes:
-
-| Area | Change |
+| Setting | Value |
 |---|---|
-| Homepage hero | Spline scene replaced by the native React Three Fiber puzzle (same model and story). The software-first headline, copy and CTAs are visible before the puzzle is solved. A "Place it for me" control is added. Phones can scroll past the hero. A static poster appears without WebGL or if the model fails. |
-| About page | Spline SOLID wall replaced by the native R3F exhibit, with keyboard buttons, an info panel or bottom sheet, and a text version. "At a Glance" statistics are replaced with qualitative cards. |
-| Projects | Percentages and multipliers are replaced with factual outcomes. Slideshows are pausable. Screenshots open from the keyboard. |
-| Contact | The form posts to our own PHP endpoint (`/api/contact`), which sends through the Hostinger mailbox over authenticated SMTP; EmailJS is removed. Server-side validation, spam traps and rate limits. International phone numbers are accepted. The FAQ is now an accessible accordion. The "Avg response ~24 hrs" claim is removed. |
-| Privacy / Terms | Accurate privacy policy (own server + Hostinger email, rate-limit records, self-hosted fonts, hosting logs). Fixed revision dates. |
-| SEO | Static fallback title, description and OG tags in `index.html`. New OG image. Real `robots.txt` and `sitemap.xml`. Not Found page. |
-| Server | New private server folder (`scs-server/`, outside `public_html`) with `config.php`. New `.htaccess`: `/api/contact` reaches the PHP endpoint, other `/api` paths 404, app routes are served by the app, unknown paths return a real 404, and real files (robots, sitemap, models) are served as-is. |
-| Performance | Routes are lazy-loaded (main JS 561 KB → 280 KB). Spline runtime removed. Six unused Google Font families dropped. |
+| Source | GitHub, repository `cocampo1005/scs-website`, branch `main`, automatic deployment on push |
+| Framework preset | Express.js (or "Other" / custom Node.js app) |
+| Node.js version | **22.x** (22.13 or newer; `package.json` `engines`) |
+| Root directory | `/` (the repository root) |
+| Package manager | npm |
+| Install | Hostinger's default (`npm install` / `npm ci`). The committed `.npmrc` (`include=dev`) makes it install the build tools even though Hostinger installs with `NODE_ENV=production` |
+| Build command | `npm run build` |
+| Start command / entry file | `npm start` (entry file: `server/index.js`) |
+| Output directory | not used (the server serves `dist/` itself); if the preset insists, `dist` |
+| Port | set by Hostinger in `PORT`; the server listens on it |
 
-Unchanged: the URLs (`/`, `/about`, `/projects`, `/contact`, `/privacy`,
-`/terms`).
+### Environment variables
 
-## What the 10 Dec 2026 contact-form release changes
+Set in the Web App's Environment Variables panel. `.env.example` is the
+contract and documents each one; the server reads nothing else.
 
-Details in `docs/contact-security.md`. This release needs **both** archives
-(site and server) and **two manual steps before upload**, or the form will
-answer 503:
+| Variable | Value | Secret |
+|---|---|---|
+| `NODE_ENV` | `production` | |
+| `SITE_URL` | `https://solidcodesolutionsllc.com` | |
+| `VITE_TURNSTILE_SITE_KEY` | Turnstile site key | public |
+| `TURNSTILE_SECRET_KEY` | Turnstile secret key | yes |
+| `SMTP_HOST` | `smtp.hostinger.com` | |
+| `SMTP_PORT` | `465` | |
+| `SMTP_SECURE` | `true` | |
+| `SMTP_USER` | `christian@solidcodesolutionsllc.com` | |
+| `SMTP_PASSWORD` | the mailbox's app password | yes |
+| `CONTACT_TO_EMAIL` | `christian@solidcodesolutionsllc.com` | |
+| `CONTACT_IP_SALT` | 64 random hex characters | yes |
 
-1. Create the Turnstile widget in Cloudflare (steps in
-   `docs/contact-security.md`) and put its site key in `.env.production.local`
-   before packaging.
-2. Add the widget's secret key to the server's `scs-server/config.php`:
+Optional ones (sender name, extra origins, data folder, proxy header,
+timezone…) have defaults; see `.env.example`.
 
-   ```php
-   'turnstile' => ['secret_key' => '…'],
-   ```
+The variables are needed at **runtime**. The build needs none of them: if
+Hostinger also exposes them to the build, Vite compiles the site key in and
+`check-dist` confirms no secret value reached `dist/`; if not, the server
+supplies the site key at runtime. Secrets never have a `VITE_` prefix (the
+build fails if one does).
 
-   Nothing else in the existing `config.php` has to change: the old
-   `blocked_terms` and `limits.max_links` keys still work, and every new
-   setting has a default.
+### Startup check
 
-| Area | Change |
-|---|---|
-| Contact form | New fields: company (optional), "What do you need?" (required), a required confirmation, and a Cloudflare Turnstile check. The "Tools you use today" field is removed. |
-| Endpoint | Verifies the Turnstile token with Cloudflare before anything is sent. Scores each message for solicitation and labels it instead of rejecting on content. Ignores repeats of a delivered message. Body limit raised to 32 KB. |
-| Email | Branded HTML notification with a plain-text alternative. Subjects become `[SCS] New Project Inquiry \| … \| Name` or `[SCS POSSIBLE SPAM] Contact Form Submission \| Name`. Needs `/email/scs-logo.png` from the site archive. |
-| Google Ads | Removed: the tag, the conversion event, the cookie banner and "Cookie settings". The site loads nothing from Google. |
-| Privacy / Terms | Rewritten for Turnstile, filtering and the removal of advertising; a new Terms section on unsolicited messages. Both dated 10 Dec 2026. |
+The server validates the configuration when it starts and logs one line:
 
-Upload the **server archive first** (with the secret in `config.php`), then
-the site. In the other order the new form posts fields the old endpoint
-ignores, which works but sends the old plain email; the old form against the
-new endpoint is rejected (no service, no token).
+- `Contact form ready (SMTP smtp.hostinger.com:465, origins …)`, or
+- `Contact form configuration is incomplete or invalid: CONTACT_IP_SALT (at least 32 characters), …`
+  naming the variables, never their values. The site is still served; the
+  form answers "unavailable" until the variables are fixed and the app
+  restarted.
 
-## Build a release candidate
+Each request to the form logs one line (`contact sent`, `contact invalid`,
+`contact rate_limited`, …) with a hashed client and a reason code; never names,
+addresses, message text or credentials. These appear in the Web App's runtime
+logs.
 
-Needs Node, PHP 8.2+ and Composer locally, and the Turnstile site key in
-`.env.production.local` (see `.env.example`); `npm run package:release`
-refuses to build without it.
+### Data
 
-1. **Install.** Run `npm ci`, then `composer install` in `server/`.
-2. **Checks.** Run `npm run check`, which runs lint, unit tests, PHPUnit, the
-   build and the e2e tests. The e2e tests build their own copy (`dist-e2e/`)
-   with Cloudflare's test key and a stand-in for the widget, so they need no
-   real key and contact nobody.
-3. **Local smoke test.** Run `npm run dev:api` and `npm run dev` side by side,
-   and check, at desktop and phone width, that:
-   - the hero is solvable and "Place it for me" works;
-   - `/about` loads and the SOLID exhibit can be completed;
-   - a test message sent from `/contact` lands in `server/var/outbox/` as a
-     `.txt` and an `.html` file. Locally nothing is emailed, and the security
-     check shows Cloudflare's "For testing only" banner;
-   - `npm run email:preview` renders the notification designs to
-     `server/var/previews/index.html`.
+Rate-limit and duplicate records (keyed hashes only) live in a SQLite file in
+`var/` (`DATA_DIR`), outside `dist/`. A redeploy may start it fresh; that only
+resets the limits. If the folder isn't writable the form reports itself
+unavailable and the log says why.
 
-   `npm run dev:api` needs port 8787 free (`wrangler dev` uses the same one).
-4. **Package.** From a clean commit, run
-   `npm run package:release -- --server-dir=/home/u772950047/domains/solidcodesolutionsllc.com/scs-server`.
-   In Git Bash, prefix it with `MSYS_NO_PATHCONV=1`. Otherwise Git Bash rewrites `/home/…` to a
-   Windows path, and the script refuses to package.
-   It produces the following in `release/`:
-   - `site-<commit>-production.zip`: the contents of `public_html`, without `.htaccess`;
-   - `server-<commit>.zip`: the contents of `scs-server/`, without `config.php` or `var/`;
-   - `htaccess.production`: the repository rules, to merge with the server's file;
-   - `SHA256SUMS`.
+## Release checklist
 
-## One-time server setup (contact endpoint)
-
-1. **PHP.** In hPanel → Advanced → PHP Configuration, select PHP 8.3 and enable
-   `openssl`, `mbstring`, `pdo_sqlite` and `json`.
-2. **Mailbox.** The form sends through the existing `christian@solidcodesolutionsllc.com`
-   mailbox (the plan has one mailbox), to itself; Reply-To is the visitor.
-   That mailbox forwards to Gmail. Its password lives only in `config.php`.
-3. **Probe.** Upload `server/tools/hostinger-probe.php` to `public_html`
-   under an unguessable name, open it once, then delete it. It confirms the PHP
-   version and extensions, access to the private folder, SMTP reachability, and
-   whether the CDN hides the visitor IP (`client_ip_header`).
-4. **Server folder.** Extract `server-<commit>.zip` into `scs-server/`. Copy
-   `config.example.php` to `config.php` in File Manager and fill in the
-   mailbox password, a fresh `ip_salt` and the Turnstile secret key. Then set `config.php` to 600 and
-   `scs-server/` to 700. Credentials are typed only into the server copy.
-
-## Release
-
-1. **Rollback copy.** In File Manager, compress `public_html` into
-   `rollback/public_html-<date>.zip` (outside the web root), then download
-   it. Check that the zip lists `index.html`, `assets/` and `.htaccess`.
-2. **`.htaccess`.** Merge `htaccess.production` with the server's current
-   file. Keep any host-added blocks (for example LiteSpeed cache or PHP
-   handler lines), and replace only the app's rewrite rules.
-3. **Upload.** Delete the old app files from `public_html` (`index.html`,
-   `assets/`, and any old images), but leave `.htaccess`, `.well-known/` and
-   host files. Then extract the site archive into `public_html` and save the
-   merged `.htaccess`.
-4. **Purge cache.** Purge the Hostinger CDN cache (hPanel → Performance → CDN).
-5. **Smoke test.** Run the checklist below, plus
-   `BASE_URL=https://solidcodesolutionsllc.com npx playwright test`. The
-   contact tests mock the endpoint, so this sends no email.
-
-## Validation checklist (production)
-
-- [ ] `curl -s https://<host>/ | grep og:image` shows `/og-default.jpg`
-- [ ] `curl -sI https://<host>/robots.txt` returns `text/plain`
-- [ ] `curl -sI https://<host>/sitemap.xml` returns XML
-- [ ] `curl -sI https://<host>/does-not-exist` returns **404**
-- [ ] `/about`, `/projects?case=street-cat-clinic#featured` and `/contact#form` load directly
-- [ ] Hero: drag on desktop; drag and swipe-scroll on a real phone; "Place it for me"
-- [ ] SOLID exhibit: drag, keyboard buttons, reset
-- [ ] `/contact` shows the Cloudflare security check with **no** "For testing only" banner
-- [ ] A contact form test message arrives as the branded HTML email, subject
-      `[SCS] New Project Inquiry | … | <name>`, logo showing; From is
-      `christian@`, Reply-To is the sender, SPF and DKIM pass (Gmail → Show original)
-- [ ] A test message that reads like a pitch ("We offer SEO services, can I
-      send you a free audit?") arrives as `[SCS POSSIBLE SPAM] …` and lands
-      under the Gmail label
-- [ ] `GET /api/contact` returns 405; `/api/other`, `/api/contact.php.bak`,
-      `/scs-server/config.php` and `/rollback/` return 404; `/.htaccess` returns 403
-- [ ] A direct post without a token is refused:
-      `curl -s -X POST -H 'Content-Type: application/json' -H 'Origin: https://solidcodesolutionsllc.com' -d '{"name":"Test Person","email":"t@example.com","service":"website","message":"direct post test","confirm":true}' https://solidcodesolutionsllc.com/api/contact`
-      returns `{"ok":false,"error":"verification"}`
-- [ ] `scs-server/var/contact.log` shows `sent` / `sent_flagged` lines and no `config_invalid` or `turnstile_unavailable`
-- [ ] DevTools → Network, filter `google`: no request on any page, before or after sending a message. No cookie banner appears
-- [ ] `/email/scs-logo.png` and `/.well-known/gpc.json` are served
-- [ ] LinkedIn Post Inspector and the Facebook Sharing Debugger show the new preview
+1. On a branch: `npm ci`, then `npm run check` (lint, typecheck, unit tests,
+   build with its public-build check, Playwright e2e). E2E builds its own copy
+   with Cloudflare's test key (`.env.e2e`) and never contacts Cloudflare or
+   sends mail.
+2. Optional local smoke test: `npm run dev:api` and `npm run dev`; a message
+   sent from `/contact` lands in `var/outbox/` (`.txt` and `.html`).
+   `npm run email:preview` renders the email designs to
+   `server/var/previews/index.html`.
+3. Merge to `main` and push (with the owner's approval). Hostinger builds and
+   restarts the app; watch the build log, then the runtime log for the
+   startup line above.
+4. Smoke test the live site: pages load, an unknown address returns 404,
+   `/projects?case=meowmax` redirects, and
+   `BASE_URL=https://solidcodesolutionsllc.com npx playwright test` passes
+   (its contact tests are mocked, so nothing is sent). Then send one real
+   message through the form and check it arrives.
 
 ## Rollback
 
-1. In File Manager, empty `public_html` and extract
-   `rollback/public_html-<date>.zip` into it. This restores the previous
-   `.htaccess` too. `scs-server/` can stay: nothing reaches it without
-   `api/contact.php`.
-2. Purge the CDN cache, then check that `/` loads and shows the previous hero.
+Redeploy the previous commit: in hPanel's deployment history, redeploy the last
+good deployment, or `git revert` the bad commit on `main` and push. Nothing
+outside the repository and the environment variables needs restoring.
 
-The previous build is also reproducible from git: check out `f154762`, restore
-`.env.local`, and run `npm ci && npm run build`. This needs the Spline packages
-that `f154762` still lists.
+## Cloudflare Turnstile
+
+The widget's allowed hostnames must include `solidcodesolutionsllc.com` and
+`www.solidcodesolutionsllc.com`. Tokens issued for any other hostname, or for
+another action than `contact`, are rejected by the server.

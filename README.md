@@ -28,7 +28,7 @@ This repository is the company's own website, and it doubles as a working sample
 - **Fully typed and tested**, with unit, component, server and end-to-end tests.
 - **Accessible**, with an automated accessibility audit on every page.
 - **Fast**, with compressed 3D models and self-hosted fonts.
-- **Privacy-respecting**, with no tracking until a visitor agrees to it.
+- **Privacy-respecting**: no analytics, no advertising tags and no cookies of its own.
 
 The site presents two services. Custom software development is the core of the business, and business websites are the secondary offering. Each case study walks through a real client project, from the problem to what was built and how it is used today.
 
@@ -63,8 +63,8 @@ The site presents two services. Custom software development is the core of the b
 - **Optimised 3D assets.** Models are compressed with meshopt through glTF Transform. A custom script keeps full-precision vertex positions so the geometry stays exact.
 - **Accessibility built in.** The site has keyboard-operable puzzles, focus management in dialogs and a full reduced-motion mode. axe checks every page in the end-to-end suite. The last Lighthouse audit scored 100 for accessibility, best practices and SEO.
 - **Privacy by default.** No analytics, no advertising tags and no cookies of the site's own, so there is no cookie banner to dismiss. Fonts are self-hosted. The only third-party script is the Cloudflare security check, and only the contact page loads it.
-- **A secure contact form.** A small PHP endpoint sends mail over SMTP with PHPMailer. Every message must pass a Cloudflare Turnstile check that the server verifies, plus honeypot and timing checks, rate limiting, origin checks and server-side validation that mirrors the client. A deterministic, weighted scoring module labels unsolicited sales pitches without discarding anything, and inquiries arrive as a branded HTML email with a plain-text alternative. Credentials stay outside the web root and never enter the repository.
-- **SEO handled per page.** Every page has its own title, description, canonical URL, Open Graph tags and JSON-LD structured data. A test keeps the sitemap, `robots.txt` and server rewrites in sync with the app's routes.
+- **A secure contact form.** A small Node.js server serves the site and the contact endpoint, which sends mail over SMTP with Nodemailer. Every message must pass a Cloudflare Turnstile check that the server verifies, plus rate limiting, origin checks and server-side validation that mirrors the client. A deterministic, weighted scoring module (which also weighs honeypot and timing signals) labels unsolicited sales pitches without discarding anything, and inquiries arrive as a branded HTML email with a plain-text alternative. Credentials live only in the host's environment variables, are checked at startup, and never enter the repository or the public build.
+- **SEO handled per page.** Every page has its own title, description, canonical URL, Open Graph tags and JSON-LD structured data. A test keeps the sitemap and `robots.txt` in sync with the app's routes, and the server answers exactly the pages in the sitemap, with a real 404 for anything else.
 
 ## Tech stack
 
@@ -73,37 +73,44 @@ The site presents two services. Custom software development is the core of the b
 | Front end          | React 19, TypeScript (strict), React Router 7, Vite 6              |
 | Styling and motion | Tailwind CSS v4 design tokens, Framer Motion                       |
 | 3D                 | three.js, React Three Fiber, drei, glTF Transform with meshopt     |
-| Back end           | PHP 8.2, PHPMailer over SMTP, SQLite rate limiting                 |
-| Testing            | Vitest, Testing Library, PHPUnit, Playwright, axe-core, Lighthouse |
-| Quality            | ESLint with typescript-eslint, a release preflight script          |
+| Back end           | Node.js 22, Nodemailer over SMTP, `node:sqlite` rate limiting      |
+| Testing            | Vitest, Testing Library, Playwright, axe-core, Lighthouse          |
+| Quality            | ESLint with typescript-eslint, a public-build check on every build |
+| Hosting            | Hostinger Web App hosting, deployed from GitHub on push to `main`  |
 
 ## Getting started
 
-You need Node.js 20 or newer. The contact endpoint also needs PHP 8.2 or newer and Composer.
+You need Node.js 22.13 or newer. Nothing else: local development needs no environment file.
 
 ```bash
 npm install
-composer install --working-dir=server   # only needed for the contact endpoint and PHP tests
 
 npm run dev        # the site, with hot reload
-npm run dev:api    # the contact endpoint on port 8787 (writes messages to a local outbox; nothing is sent)
+npm run dev:api    # the contact endpoint on port 8787 (writes messages to var/outbox/; nothing is sent)
 ```
 
 Open the address Vite prints, usually http://localhost:5173.
+
+In production the same server runs with `npm run build && npm start` and reads its settings from environment variables. `.env.example` lists every one of them; never put real credentials in a local `.env` file.
+
+### Deploying
+
+Hostinger's GitHub integration builds and deploys the site on every push to `main`. There is no CI workflow and nothing is uploaded by hand. The settings, environment variables, release checklist and rollback are in [docs/deployment.md](docs/deployment.md).
 
 ### Useful scripts
 
 | Command                              | What it does                                                                              |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `npm run dev`                        | Starts the development server                                                             |
-| `npm run build`                      | Builds the production site into `dist/`                                                   |
+| `npm run dev:api`                    | Starts the contact endpoint locally; messages go to `var/outbox/`, nothing is sent        |
+| `npm run build`                      | Builds the production site into `dist/` and checks it holds no server files or secrets    |
+| `npm start`                          | Runs the production server: the built site and the contact endpoint                       |
 | `npm run preview`                    | Serves the production build locally                                                       |
 | `npm run lint` / `npm run typecheck` | Runs ESLint and the TypeScript compiler                                                   |
-| `npm test`                           | Runs the unit and component tests                                                         |
-| `npm run test:php`                   | Runs the PHP tests for the contact endpoint                                               |
+| `npm test`                           | Runs the unit, component and server tests                                                 |
 | `npm run e2e`                        | Runs the Playwright suite against a production build, including the accessibility audit   |
 | `npm run email:preview`              | Renders the notification emails from mock submissions for review; sends nothing           |
-| `npm run check`                      | Runs everything above in sequence                                                         |
+| `npm run check`                      | Runs lint, typecheck, tests, build and e2e in sequence                                    |
 | `npm run lighthouse`                 | Audits the build on desktop and mobile against score budgets                              |
 | `npm run models:optimize`            | Re-compresses the 3D models from their source files                                       |
 
@@ -121,19 +128,18 @@ src/
     work/           Featured projects and the case-study product walkthrough
   content/          Typed site content: services, case studies, screenshots, contact details
   hooks/, utils/    Shared hooks, contact form validation and the API client
-server/             The PHP contact endpoint: validation, Turnstile, spam scoring, email templates, PHPUnit tests
-public/             Static files: 3D models, fonts, robots.txt, sitemap, server rewrites
+server/             The Node.js server: static site, redirects, and the contact endpoint (validation, Turnstile, spam scoring, email templates) with its tests
+public/             Static files: 3D models, fonts, robots.txt, sitemap
 e2e/                Playwright end-to-end and accessibility tests
-scripts/            Model optimisation, Lighthouse, release checks and packaging
+scripts/            Local contact endpoint, public-build check, model optimisation, Lighthouse
 docs/               Design decisions, deployment and privacy notes
 ```
 
 ## Documentation
 
 - [Design review](docs/design-review.md) covers the visual direction and the decisions behind it.
-- [Deployment](docs/deployment.md) covers the release process and the post-release checklist.
-- [Contact endpoint](docs/contact-smtp-plan.md) covers the mail endpoint's design and response formats.
-- [Contact form security](docs/contact-security.md) covers Turnstile, solicitation scoring, the notification email and the settings they need.
+- [Deployment](docs/deployment.md) covers the Hostinger setup, environment variables, the release checklist and rollback.
+- [Contact form security](docs/contact-security.md) covers the endpoint's checks and response formats, Turnstile, solicitation scoring, the notification email and the settings they need.
 
 ## Work with us
 

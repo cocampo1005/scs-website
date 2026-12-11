@@ -1,52 +1,46 @@
-// Local contact endpoint: PHP's built-in server for public/ with server/ as the
-// private folder. `npm run dev` proxies /api/contact here (vite.config.js).
-// Messages go to server/var/outbox/ unless server/config.php says otherwise.
-import { spawn } from "node:child_process";
+// Local contact endpoint: the Node server's contact handler on port 8787, in
+// development mode. `npm run dev` proxies /api/contact here (vite.config.js).
+// Nothing is ever sent from a laptop: messages are written to var/outbox/
+// (.txt and .html), and Turnstile is checked with Cloudflare's test secret,
+// matching the test site key `npm run dev` uses. Needs no environment file.
+import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
-import { existsSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { loadConfig } from "../server/contact/config.js";
+import { ContactHandler } from "../server/contact/handler.js";
 
 export const DEV_API_PORT = 8787;
+const DEV_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173";
 
-const root = resolve(import.meta.dirname, "..");
-const serverDir = resolve(root, "server");
-const configPath = resolve(serverDir, "config.php");
+const config = loadConfig(
+  {
+    MAIL_TRANSPORT: "file",
+    ALLOWED_ORIGINS: DEV_ORIGINS,
+    SITE_URL: "http://localhost:5173",
+    // A throwaway salt per run: local hashes needn't survive a restart
+    CONTACT_IP_SALT: randomBytes(32).toString("hex"),
+    SUBJECT_PREFIX: "[local] ",
+    DATA_DIR: "var",
+  },
+  { production: false, overrides: { sendsPerClient: 50, sendsPerEmail: 50, sitePerDay: 500 } },
+);
+const contact = ContactHandler.create(config);
 
-if (!existsSync(resolve(serverDir, "vendor/autoload.php"))) {
-  console.error("Run `composer install` in server/ first.");
-  process.exit(1);
-}
-
-if (!existsSync(configPath)) {
-  // Development-only config: no SMTP, so nothing is ever sent from a laptop
-  writeFileSync(
-    configPath,
-    `<?php
-
-// Local development config written by scripts/dev-api.mjs (gitignored).
-// With the 'file' transport and no Turnstile secret, the endpoint uses
-// Cloudflare's "always passes" test secret, matching the test site key that
-// \`npm run dev\` builds in. Every other setting has a default; see
-// config.example.php for the full list.
-return [
-    'transport' => 'file',
-    'allowed_origins' => ['http://localhost:5173', 'http://127.0.0.1:5173'],
-    'ip_salt' => '${randomBytes(32).toString("hex")}',
-    'subject_prefix' => '[local] ',
-    'timezone' => 'America/New_York',
-    'limits' => ['sends_per_client' => 50, 'sends_per_email' => 50, 'site_per_day' => 500],
-];
-`
-  );
-  console.log("Created server/config.php (file transport, writes to server/var/outbox/).");
-}
-
-const php = spawn("php", ["-S", `127.0.0.1:${DEV_API_PORT}`, "-t", resolve(root, "public")], {
-  env: { ...process.env, SCS_SERVER_DIR: serverDir },
-  stdio: "inherit",
+createServer(async (req, res) => {
+  /** @type {Buffer[]} */
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const body = Buffer.concat(chunks);
+  const result = await contact.handle({
+    method: req.method ?? "GET",
+    contentType: req.headers["content-type"] ?? "",
+    body: body.toString("utf8"),
+    bodyBytes: body.length,
+    origin: req.headers.origin ?? "",
+    referer: req.headers.referer ?? "",
+    clientIp: req.socket.remoteAddress ?? "",
+  });
+  res.writeHead(result.status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...result.headers });
+  res.end(JSON.stringify(result.body));
+}).listen(DEV_API_PORT, "127.0.0.1", () => {
+  console.log(`Contact endpoint (development) on http://127.0.0.1:${DEV_API_PORT}/api/contact; messages go to var/outbox/`);
 });
-php.on("error", (err) => {
-  console.error(`Could not start PHP (${err.message}). Is php on your PATH?`);
-  process.exit(1);
-});
-php.on("exit", (code) => process.exit(code ?? 0));
