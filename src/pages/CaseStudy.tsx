@@ -1,6 +1,9 @@
+import { useEffect, useRef } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { track } from "../analytics";
 import SEO from "../components/SEO";
-import JsonLd from "../components/JsonLd";
+import { caseStudyMeta } from "../seo/pages";
+import { IDS, breadcrumb, caseStudy } from "../seo/schema";
 import NotFound from "./NotFound";
 import { PageHeader } from "../components/layout/PageHeader";
 import { DeviceFrame } from "../components/work/FeaturedProject";
@@ -12,7 +15,6 @@ import { GridBackdrop } from "../components/ui/GridBackdrop";
 import { cn } from "../components/ui/cn";
 import { RETIRED_SLUGS, findCaseStudy, nextCaseStudy, workPath } from "../content/work";
 import type { CaseStudy as CaseStudyData } from "../content/types";
-import { ORIGIN } from "../constants/seo";
 import { buildStartSimilarLink } from "../utils/similarProjectLinks";
 import { useScrollToHash } from "../hooks/useScrollToHash";
 import { ArrowUpRight } from "lucide-react";
@@ -42,43 +44,35 @@ function Chapter({ n, label }: { n: number; label: string }) {
  */
 function CaseStudyView({ study }: { study: CaseStudyData }) {
   const next = nextCaseStudy(study.slug);
-  const url = `${ORIGIN}${workPath(study.slug)}`;
   const [first, second] = study.keyScreens;
   const similar = buildStartSimilarLink(study.slug, study.name);
   // In-page links such as "See the product" (#walkthrough)
   useScrollToHash();
+  // Once per case study shown (a ref guards StrictMode's repeated effect)
+  const viewed = useRef<string | null>(null);
+  useEffect(() => {
+    if (viewed.current === study.slug) return;
+    viewed.current = study.slug;
+    track("case_study_view", { project_id: study.slug, project_kind: study.kind });
+  }, [study.slug, study.kind]);
   const website = study.kind === "website";
   // The status chapter only exists for studies that carry one, so the chapters after it renumber
   const outcomesChapter = study.status ? 7 : 6;
 
   return (
     <>
-      <SEO title={study.seo.title} description={study.seo.description} path={workPath(study.slug)} image={{ url: "/og-default.jpg", width: 1200, height: 630, alt: study.cover.alt }}>
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "Article",
-            headline: study.title,
-            description: study.seo.description,
-            url,
-            image: `${ORIGIN}/og-default.jpg`,
-            about: { "@type": "Organization", name: study.client },
-            author: { "@type": "Organization", name: "Solid Code Solutions LLC", url: `${ORIGIN}/` },
-            publisher: { "@type": "Organization", name: "Solid Code Solutions LLC", url: `${ORIGIN}/` },
-          }}
-        />
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
-              { "@type": "ListItem", position: 2, name: "Work", item: `${ORIGIN}/work` },
-              { "@type": "ListItem", position: 3, name: study.name, item: url },
-            ],
-          }}
-        />
-      </SEO>
+      <SEO
+        meta={caseStudyMeta(study)}
+        schema={[
+          caseStudy(study),
+          breadcrumb(workPath(study.slug), [
+            { name: "Home", path: "/" },
+            { name: "Work", path: "/work" },
+            { name: study.name, path: workPath(study.slug) },
+          ]),
+        ]}
+        page={{ breadcrumb: true, mainEntity: IDS.caseStudy(study.slug), about: IDS.caseStudy(study.slug) }}
+      />
 
       <PageHeader
         eyebrow={study.category}
@@ -102,7 +96,7 @@ function CaseStudyView({ study }: { study: CaseStudyData }) {
         }
       >
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <LinkButton to={similar}>
+          <LinkButton to={similar} ctaLocation="case_study_header">
             Start a similar project <ArrowIcon />
           </LinkButton>
           {website && study.links?.[0] ? (
@@ -225,7 +219,7 @@ function CaseStudyView({ study }: { study: CaseStudyData }) {
               {study.tourNote ?? (website ? "Pages from the live site." : "Shown with fictional demonstration data.")}
             </p>
           </div>
-          <ProductTour name={study.name} groups={study.tour} />
+          <ProductTour name={study.name} groups={study.tour} projectId={study.slug} />
         </Container>
       </section>
 
@@ -301,7 +295,7 @@ function CaseStudyView({ study }: { study: CaseStudyData }) {
               </h2>
               <p className="m-0 text-base text-ink-muted sm:text-[17px]">{study.cta.text}</p>
               <div className="mt-1.5 flex flex-col gap-3 sm:flex-row">
-                <LinkButton to={similar}>
+                <LinkButton to={similar} ctaLocation="case_study_closing">
                   Start a similar project <ArrowIcon />
                 </LinkButton>
                 <LinkButton to="/work" variant="secondary">

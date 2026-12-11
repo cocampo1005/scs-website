@@ -5,7 +5,9 @@
 //   - the value of any secret in the build's environment (SMTP password,
 //     Turnstile secret, IP salt), wherever it appears;
 //   - a VITE_ variable that looks like a secret (Vite would bundle it);
-//   - EmailJS or Google tags, which were removed on purpose.
+//   - EmailJS or Google Ads markers (AW- IDs, googleadservices, doubleclick,
+//     an Ads "conversion" event), which were removed on purpose. Google
+//     Analytics 4 is allowed: it loads only after the visitor's consent.
 // It reports file and variable names, never secret values.
 //   node scripts/check-dist.mjs [dir]   (default: dist)
 import { readFileSync, readdirSync } from "node:fs";
@@ -16,6 +18,8 @@ import { SECRET_ENV } from "../server/contact/config.js";
 
 const FORBIDDEN_FILE = /(^|\/)\.(?!well-known\/)|\.(php|phtml|env|sqlite|log|map|pem|key)$|(^|\/)(config|composer)\.(php|json|lock)$/i;
 const TEXT = /\.(html|js|mjs|css|json|xml|txt|svg|webmanifest)$/i;
+// Google Ads: a conversion ID, its hosts, or an Ads conversion event / send_to
+const ADS_MARKER = /\bAW-\d{6,}|googleadservices|doubleclick|["']conversion["']|\bsend_to\b/;
 
 /**
  * @param {string} dir
@@ -52,7 +56,7 @@ export function checkDist(dir, env = process.env) {
     if (!TEXT.test(file)) continue;
     const text = body.toString("utf8");
     if (/emailjs/i.test(text)) problems.push(`${file}: references EmailJS`);
-    if (/googletagmanager|gtag\s*\(|\bAW-\d{6,}|dataLayer/.test(text)) problems.push(`${file}: references a Google tag`);
+    if (ADS_MARKER.test(text)) problems.push(`${file}: references Google Ads`);
   }
   return problems;
 }

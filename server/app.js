@@ -1,5 +1,6 @@
 import { blockListOf, clientIp } from "./contact/client-ip.js";
 import { MAX_BODY_BYTES } from "./contact/handler.js";
+import { withRuntimeConfig } from "./public-config.js";
 import { redirectFor } from "./routes.js";
 import { loadSite, negotiate, withHtml } from "./static.js";
 
@@ -10,22 +11,6 @@ const SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
 };
-
-/** The meta tag the page reads its public Turnstile site key from (src/utils/turnstile.ts) */
-export const SITE_KEY_META = "scs-turnstile-site-key";
-
-/**
- * Puts the public Turnstile site key in the page shell, so the key can live in
- * the host's environment instead of being fixed at build time. Only a key in
- * Cloudflare's format is accepted, so nothing else can reach the HTML.
- *
- * @param {string} html
- * @param {string} siteKey
- */
-export function withSiteKey(html, siteKey) {
-  if (!/^[0-9A-Za-z_-]{10,100}$/.test(siteKey)) return html;
-  return html.replace("</head>", `  <meta name="${SITE_KEY_META}" content="${siteKey}" />\n  </head>`);
-}
 
 /**
  * Reads at most `limit` + 1 bytes, so an oversized body is detectable without
@@ -71,30 +56,42 @@ function sendJson(res, status, body, headers = {}) {
 }
 
 /**
- * The whole site in one request handler: the built pages and assets, the
- * contact endpoint, redirects for old addresses, and real 404s.
+ * The whole site in one request handler: the prerendered pages and assets,
+ * the contact endpoint, redirects to each page's one canonical address, and
+ * real 404s.
  *
  * @param {{
  *   distDir: string;
  *   contact: import("./contact/handler.js").ContactHandler | null;
- *   turnstileSiteKey?: string;
+ *   publicConfig?: import("./public-config.js").PublicConfig;
+ *   canonicalHost?: string;
  *   clientIpHeader?: string;
  *   trustedProxies?: readonly string[];
  *   onError?: (err: unknown) => void;
  * }} options `contact` is null when its configuration is incomplete: the site
- *   is served and the form answers 503.
+ *   is served and the form answers 503. `publicConfig` is written into every
+ *   page (server/public-config.js). With `canonicalHost` (production), requests
+ *   for its www twin are redirected to it.
  */
-export function createApp({ distDir, contact, turnstileSiteKey = "", clientIpHeader = "x-forwarded-for", trustedProxies = [], onError = () => {} }) {
+export function createApp({ distDir, contact, publicConfig = {}, canonicalHost = "", clientIpHeader = "x-forwarded-for", trustedProxies = [], onError = () => {} }) {
   const files = loadSite(distDir);
-  const shell = files.get("/index.html");
-  if (!shell) throw new Error(`No index.html in ${distDir}; run \`npm run build\` first`);
-  const page = withHtml(shell, withSiteKey(shell.body.toString("utf8"), turnstileSiteKey));
-  files.set("/index.html", page);
+  if (!files.has("/index.html")) throw new Error(`No index.html in ${distDir}; run \`npm run build\` first`);
 
-  // The app's pages, from the built sitemap (a test keeps it equal to src/routes.ts)
-  const sitemap = files.get("/sitemap.xml")?.body.toString("utf8") ?? "";
-  const pages = new Set([...sitemap.matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]*)<\/loc>/g)].map((m) => normalise(m[1] ?? "/")));
-  pages.add("/");
+  // Every page is a prerendered <path>/index.html (scripts/prerender.mjs). HTML
+  // is only served at its page's clean address, never as a file of its own.
+  /** @type {Map<string, import("./static.js").StaticFile>} */
+  const pages = new Map();
+  /** @type {import("./static.js").StaticFile | undefined} */
+  let notFoundPage;
+  for (const [file, content] of [...files]) {
+    if (!file.endsWith(".html")) continue;
+    files.delete(file);
+    const html = withHtml(content, withRuntimeConfig(content.body.toString("utf8"), publicConfig));
+    if (file.endsWith("/index.html")) pages.set(file.slice(0, -"/index.html".length) || "/", html);
+    else if (file === "/404.html") notFoundPage = html;
+  }
+  const notFound = /** @type {import("./static.js").StaticFile} */ (notFoundPage ?? pages.get("/"));
+  const wwwHost = canonicalHost ? `www.${canonicalHost.toLowerCase()}` : "";
 
   const trusted = blockListOf(trustedProxies);
 
@@ -148,6 +145,15 @@ export function createApp({ distDir, contact, turnstileSiteKey = "", clientIpHea
   }
 
   /**
+   * @param {import("node:http").ServerResponse} res
+   * @param {string} location
+   */
+  function redirect(res, location) {
+    res.writeHead(301, { ...SECURITY_HEADERS, Location: location, "Cache-Control": "public, max-age=86400" });
+    res.end();
+  }
+
+  /**
    * @param {import("node:http").IncomingMessage} req
    * @param {import("node:http").ServerResponse} res
    */
@@ -165,17 +171,22 @@ export function createApp({ distDir, contact, turnstileSiteKey = "", clientIpHea
         return res.end("Method Not Allowed");
       }
 
-      const target = redirectFor(path, url.searchParams);
-      if (target) {
-        res.writeHead(301, { ...SECURITY_HEADERS, Location: target, "Cache-Control": "public, max-age=86400" });
-        return res.end();
+      // One address per page: the bare host, no trailing slash, no index.html
+      if (wwwHost && (req.headers.host ?? "").toLowerCase().split(":")[0] === wwwHost) {
+        return redirect(res, `https://${canonicalHost}${cleanPath(url.pathname)}${url.search}`);
       }
+      const target = redirectFor(path, url.searchParams);
+      if (target) return redirect(res, target);
+      if (url.pathname.endsWith("/index.html")) return redirect(res, cleanPath(url.pathname.slice(0, -"index.html".length)) + url.search);
+      const clean = cleanPath(url.pathname);
+      const page = pages.get(path);
+      if (page && clean !== url.pathname) return redirect(res, clean + url.search);
+      if (page) return sendFile(req, res, page);
 
       const file = files.get(url.pathname);
       if (file) return sendFile(req, res, file);
-      if (pages.has(path)) return sendFile(req, res, page);
       // A real 404 status, with the app's Not Found page
-      return sendFile(req, res, page, 404);
+      return sendFile(req, res, notFound, 404);
     } catch (err) {
       onError(err);
       if (!res.headersSent) {
@@ -184,6 +195,15 @@ export function createApp({ distDir, contact, turnstileSiteKey = "", clientIpHea
       res.end("Internal Server Error");
     }
   };
+}
+
+/**
+ * A request path as it should be linked: one leading slash (so it can never
+ * become a protocol-relative "//host" redirect) and no trailing one.
+ * "//work/" → "/work"
+ */
+function cleanPath(/** @type {string} */ path) {
+  return normalise(`/${path.replace(/^\/+/, "")}`);
 }
 
 /** "/work/" → "/work"; "/" stays */

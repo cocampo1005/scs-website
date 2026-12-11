@@ -7,6 +7,7 @@ import { SERVICES } from "../../content/services";
 import { LogoMark } from "../LogoMark";
 import { playLogo } from "../../motion/logo";
 import logoMark from "../../assets/logos/scs-logo-cube-simple.svg";
+import { useConsent } from "../../consent/useConsent";
 
 const SOCIAL_ICONS: Record<(typeof SOCIAL_LINKS)[number]["label"], ComponentType<{ className?: string; "aria-hidden"?: boolean }>> = {
   LinkedIn: Linkedin,
@@ -29,6 +30,7 @@ function Column({ label, children }: { label: string; children: ReactNode }) {
 export default function SiteFooter() {
   const year = new Date().getFullYear();
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  const { openSettings } = useConsent();
 
   return (
     <footer className="relative isolate overflow-hidden">
@@ -105,7 +107,7 @@ export default function SiteFooter() {
                 </Link>
               </li>
             </Column>
-            <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
+            <div className="col-span-2 flex flex-col gap-3 md:col-span-1" data-analytics-location="footer">
               <h2 className="label m-0 text-fuchsia">Get in touch</h2>
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
                 <li className="flex items-start gap-3">
@@ -145,13 +147,21 @@ export default function SiteFooter() {
           <p className="m-0">
             © {year} <span className="text-ink-soft">Solid Code Solutions LLC</span>. All rights reserved.
           </p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
             <Link to="/privacy" className="inline-flex min-h-9 items-center gap-1 text-ink-soft no-underline hover:text-white">
               Privacy Policy <ArrowUpRight className="size-3.5" aria-hidden />
             </Link>
             <Link to="/terms" className="inline-flex min-h-9 items-center gap-1 text-ink-soft no-underline hover:text-white">
               Terms <ArrowUpRight className="size-3.5" aria-hidden />
             </Link>
+            {/* Change or withdraw the analytics choice at any time */}
+            <button
+              type="button"
+              onClick={openSettings}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-sans text-sm text-ink-soft hover:text-white"
+            >
+              Privacy settings
+            </button>
             <button
               type="button"
               onClick={scrollToTop}

@@ -4,6 +4,7 @@ import { cn } from "../ui/cn";
 import cloudflareMark from "../../assets/logos/cloudflare.svg";
 import { CONTACT } from "../../content/site";
 import { loadTurnstile, TURNSTILE_ACTION, turnstileSiteKey, type TurnstileApi } from "../../utils/turnstile";
+import { useIsClient } from "../../hooks/useIsClient";
 
 export type TurnstileHandle = {
   /** Discards the current token and asks Cloudflare for a new one (tokens are single use) */
@@ -54,8 +55,12 @@ export function TurnstileWidget({
   error?: string;
   ref?: Ref<TurnstileHandle>;
 }) {
-  const siteKey = turnstileSiteKey();
-  const [status, setStatus] = useState<Status>(siteKey ? "loading" : "unconfigured");
+  // The key is only known in the browser (the server puts it in the page at
+  // runtime), so the prerendered page shows the neutral "loading" row
+  const isClient = useIsClient();
+  const siteKey = isClient ? turnstileSiteKey() : null;
+  const [loadStatus, setStatus] = useState<Status>("loading");
+  const status: Status = siteKey === "" ? "unconfigured" : loadStatus;
   // Bumped by "Try again" when the script itself failed to load
   const [attempt, setAttempt] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);

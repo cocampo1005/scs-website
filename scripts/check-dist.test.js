@@ -50,5 +50,19 @@ describe("the public build check", () => {
   it("refuses tags that were removed on purpose", () => {
     const problems = checkDist(build({ ...SAFE, "assets/app.js": "gtag('config','AW-123456789'); emailjs.send()" }), {});
     expect(problems).toHaveLength(2);
+    for (const ads of [
+      "s.src='https://www.googleadservices.com/pagead/conversion.js'",
+      "fetch('https://ad.doubleclick.net/x')",
+      "gtag('event','conversion',{x:1})",
+      "gtag('event','purchase',{send_to:'G-1'})",
+    ]) {
+      expect(checkDist(build({ ...SAFE, "assets/app.js": ads }), {}), ads).toEqual(["assets/app.js: references Google Ads"]);
+    }
+  });
+
+  it("allows the consent-gated Google Analytics 4 loader", () => {
+    const ga4 =
+      "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('config','G-ABC1234567',{send_page_view:false});s.src='https://www.googletagmanager.com/gtag/js?id=G-ABC1234567'";
+    expect(checkDist(build({ ...SAFE, "assets/app.js": ga4 }), {})).toEqual([]);
   });
 });

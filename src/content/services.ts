@@ -147,6 +147,10 @@ export const SERVICE_FAQ: readonly AccordionItem[] = [
     a: "After discovery you receive a written proposal with the scope, milestones and pricing for your project, so you know what you're getting before the work begins.",
   },
   {
+    q: "Do you work with businesses outside South Florida?",
+    a: "Yes. We are based in South Florida and work with businesses across the region, from Fort Lauderdale and Plantation to Miami, as well as with clients elsewhere in the United States. Discovery, reviews and handover all work remotely.",
+  },
+  {
     q: "Do you also develop business websites?",
     a: "Yes. We build custom-coded business websites, written from scratch instead of assembled from a theme or page builder. They can include working functionality such as administrative portals, customer lists, guided forms and connections to other systems. It is our secondary service, alongside custom software.",
   },
@@ -171,6 +175,10 @@ export const CONTACT_FAQ: readonly AccordionItem[] = [
   {
     q: "Can the application work with tools we already use?",
     a: "Often, yes. When a custom application needs to exchange data with a tool you rely on, that can be part of its design. The application itself stays the focus.",
+  },
+  {
+    q: "Where are you located?",
+    a: "In South Florida. We work with businesses in Broward and Miami-Dade counties and, remotely, with clients elsewhere in the United States.",
   },
   {
     q: "Do you build websites too?",

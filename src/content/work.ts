@@ -118,7 +118,7 @@ const streetCatClinic: CaseStudy = {
     text: "Tell us what you track and the documents you produce. We'll suggest a practical first version.",
   },
   seo: {
-    title: "Street Cat Clinic: custom records platform case study",
+    title: "Street Cat Clinic: custom records platform",
     description:
       "How Solid Code Solutions replaced spreadsheets and hand-filled state TIP forms with a custom records management platform for Street Cat Clinic.",
   },
@@ -219,7 +219,7 @@ const meowMax: CaseStudy = {
     text: "Tell us how appointments work today and where they break. We'll suggest a practical first version.",
   },
   seo: {
-    title: "MeowMax: custom scheduling platform case study",
+    title: "MeowMax: custom scheduling platform",
     description:
       "How Solid Code Solutions built MeowMax, a bilingual, capacity-aware clinic booking app for Cat Solutions 305's network of trappers.",
   },
@@ -347,7 +347,7 @@ const solidBooks: CaseStudy = {
     text: "Tell us where information gets re-typed or matched by hand. We'll suggest a practical first version.",
   },
   seo: {
-    title: "SolidBooks: custom financial management platform case study",
+    title: "SolidBooks: financial management platform",
     description:
       "How Solid Code Solutions built SolidBooks, its own platform for invoicing, customer payments, bank reconciliation and double-entry accounting, to replace off-the-shelf accounting software.",
   },

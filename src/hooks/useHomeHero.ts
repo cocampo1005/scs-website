@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { hasWebGL } from "../three/webgl";
+import { useWebGL } from "./useWebGL";
+import { track } from "../analytics";
 
 // Homepage hero state (docs/design-review.md, decisions 2-4).
 //
@@ -82,7 +83,7 @@ function writeSession(solved: boolean) {
 
 export function useHomeHero(reducedMotion: boolean) {
   const [state, dispatch] = useReducer(heroReducer, initialHeroState);
-  const [webgl] = useState(hasWebGL);
+  const webgl = useWebGL();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [inView, setInView] = useState(true);
@@ -91,9 +92,10 @@ export function useHomeHero(reducedMotion: boolean) {
 
   // After mount, so server/prerendered HTML and the first render agree
   useEffect(() => {
-    if (readSession()) dispatch({ type: "restore", reducedMotion });
+    // Asked directly: during hydration the reducedMotion argument is still the
+    // prerender's `false`
+    if (readSession()) dispatch({ type: "restore", reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
     // Only the first read matters; a later motion change is handled by the CSS
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Pause rendering when the hero leaves the viewport or the tab is hidden
@@ -132,6 +134,27 @@ export function useHomeHero(reducedMotion: boolean) {
     writeSession(true);
   }, [reducedMotion]);
 
+  // Analytics, once per attempt (an attempt ends with a replay): the first grab
+  // of the cube, and the solve with how it happened. A solve restored from the
+  // session is not a new one. "Place it for me" is the puzzle's skip: it
+  // completes the puzzle, so it is reported as a completion with method
+  // "placed" rather than as a separate event.
+  const startedAttempt = useRef(-1);
+  const replayKey = state.replayKey;
+  const handleDragStart = useCallback(() => {
+    if (startedAttempt.current === replayKey) return;
+    startedAttempt.current = replayKey;
+    track("hero_puzzle_started", { interaction_type: "drag" });
+  }, [replayKey]);
+
+  const completedAttempt = useRef(-1);
+  const { solved, restored, placing } = state;
+  useEffect(() => {
+    if (!solved || restored || completedAttempt.current === replayKey) return;
+    completedAttempt.current = replayKey;
+    track("hero_puzzle_completed", { method: placing ? "placed" : "drag" });
+  }, [solved, restored, placing, replayKey]);
+
   const place = useCallback(() => dispatch({ type: "place" }), []);
   const replay = useCallback(() => {
     writeSession(false);
@@ -150,6 +173,7 @@ export function useHomeHero(reducedMotion: boolean) {
     ready: ready || !sceneAvailable,
     active: inView && pageVisible,
     handleSolved,
+    handleDragStart,
     handleReady,
     handleFailure,
     place,

@@ -5,6 +5,7 @@ import Lightbox from "../Lightbox";
 import type { TourGroup } from "../../content/types";
 import { DeviceFrame } from "./FeaturedProject";
 import { cn } from "../ui/cn";
+import { track } from "../../analytics";
 
 const SWIPE_PX = 40;
 
@@ -14,7 +15,15 @@ const SWIPE_PX = 40;
  * arrow keys while the tour has focus, a horizontal swipe on touch screens,
  * and a full-screen view that reuses the lightbox.
  */
-export function ProductTour({ name, groups }: { name: string; groups: readonly TourGroup[] }) {
+/** A short, stable id for a tour group in analytics ("Records & visits" -> "records-visits") */
+const groupId = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
+
+export function ProductTour({ name, groups, projectId }: { name: string; groups: readonly TourGroup[]; projectId?: string }) {
   const [groupIndex, setGroupIndex] = useState(0);
   const [index, setIndex] = useState(0);
   const [enlarged, setEnlarged] = useState(false);
@@ -152,7 +161,10 @@ export function ProductTour({ name, groups }: { name: string; groups: readonly T
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setEnlarged(true)}
+              onClick={() => {
+                setEnlarged(true);
+                if (projectId) track("case_study_gallery_open", { project_id: projectId, group: groupId(group.title) });
+              }}
               aria-label={`Full screen: ${title}`}
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-white/[0.03] px-4 font-sans text-sm font-medium text-ink transition-colors hover:border-focus/60 hover:bg-white/[0.08]"
             >

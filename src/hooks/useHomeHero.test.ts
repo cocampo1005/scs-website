@@ -1,5 +1,46 @@
-import { describe, expect, it } from "vitest";
-import { heroReducer, initialHeroState, type HeroAction, type HeroState } from "./useHomeHero";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { heroReducer, initialHeroState, SESSION_KEY, useHomeHero, type HeroAction, type HeroState } from "./useHomeHero";
+import { track } from "../analytics";
+
+vi.mock("../analytics", () => ({ track: vi.fn() }));
+vi.mock("../three/webgl", () => ({ hasWebGL: () => false }));
+const tracked = vi.mocked(track);
+
+afterEach(() => {
+  tracked.mockClear();
+  sessionStorage.clear();
+});
+
+describe("hero analytics", () => {
+  const events = () => tracked.mock.calls.map(([name, params]) => [name, params]);
+
+  it("reports the first grab and the solve once per attempt, with how it was solved", () => {
+    const { result } = renderHook(() => useHomeHero(false));
+    act(() => result.current.handleDragStart());
+    act(() => result.current.handleDragStart());
+    act(() => result.current.handleSolved());
+    act(() => result.current.handleSolved());
+    expect(events()).toEqual([
+      ["hero_puzzle_started", { interaction_type: "drag" }],
+      ["hero_puzzle_completed", { method: "drag" }],
+    ]);
+
+    // Replay, then "Place it for me": a completion with method "placed"
+    act(() => result.current.replay());
+    act(() => result.current.place());
+    act(() => result.current.handleSolved());
+    expect(events().at(-1)).toEqual(["hero_puzzle_completed", { method: "placed" }]);
+    expect(events()).toHaveLength(3);
+  });
+
+  it("reports nothing for a solve restored from the session", () => {
+    sessionStorage.setItem(SESSION_KEY, "1");
+    const { result } = renderHook(() => useHomeHero(false));
+    act(() => result.current.handleSolved());
+    expect(tracked).not.toHaveBeenCalled();
+  });
+});
 
 const run = (...actions: HeroAction[]): HeroState => actions.reduce(heroReducer, initialHeroState);
 

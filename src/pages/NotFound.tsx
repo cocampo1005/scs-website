@@ -1,4 +1,5 @@
 import SEO from "../components/SEO";
+import { NOT_FOUND_META } from "../seo/pages";
 import { LinkButton } from "../components/ui/Button";
 import { Container, Eyebrow } from "../components/ui/Section";
 import { GridBackdrop } from "../components/ui/GridBackdrop";
@@ -6,7 +7,7 @@ import { GridBackdrop } from "../components/ui/GridBackdrop";
 export default function NotFound() {
   return (
     <>
-      <SEO title="Page not found" description="The page you were looking for does not exist." noindex />
+      <SEO meta={NOT_FOUND_META} />
       <section aria-labelledby="nf-title" className="relative isolate flex min-h-[78svh] items-center overflow-hidden pt-28 pb-20">
         <GridBackdrop mask="center" glow="corner" />
         <Container className="flex flex-col items-center gap-6 text-center">

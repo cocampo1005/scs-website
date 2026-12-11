@@ -412,6 +412,171 @@
 }
 
 /* ---------------------------------------------------------------------------
+ * Privacy banner (src/consent/CookieBanner.tsx, BannerAssembly.tsx): after a
+ * pause, tetrominoes fall and lock into the banner's shape, the finished
+ * surface blends in over them and the content rises; a choice breaks it back
+ * into its pieces, which drop off the bottom of the screen. Timings come from BANNER_TIMING as --consent-* properties. All of
+ * it is gated on motion being allowed: under reduced motion the banner is
+ * simply there.
+ * ------------------------------------------------------------------------- */
+
+.consent-assembly {
+  --assembly-radius: var(--radius-tile-sm);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .consent-assembly {
+    --assembly-radius: var(--radius-tile);
+  }
+}
+
+/* Subtly different purples per piece, from the theme's tokens */
+.consent-piece {
+  --block: color-mix(in oklab, var(--color-violet) 18%, var(--color-surface));
+  position: absolute;
+}
+.consent-piece[data-type="I"] { --block: color-mix(in oklab, var(--color-violet) 26%, var(--color-surface)); }
+.consent-piece[data-type="O"] { --block: color-mix(in oklab, var(--color-violet-strong) 16%, var(--color-surface)); }
+.consent-piece[data-type="T"] { --block: color-mix(in oklab, var(--color-fuchsia-strong) 16%, var(--color-surface)); }
+.consent-piece[data-type="S"] { --block: color-mix(in oklab, var(--color-accent) 12%, var(--color-surface)); }
+.consent-piece[data-type="Z"] { --block: color-mix(in oklab, var(--color-violet) 21%, var(--color-bg-raised)); }
+.consent-piece[data-type="J"] { --block: color-mix(in oklab, var(--color-fuchsia) 10%, var(--color-surface)); }
+.consent-piece[data-type="L"] { --block: color-mix(in oklab, var(--color-violet-strong) 24%, var(--color-bg-raised)); }
+
+.consent-cell {
+  position: absolute;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--block), white 5%), var(--block));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 20%, transparent),
+    inset 0 1px 0 color-mix(in oklab, white 9%, transparent);
+}
+
+.consent-cell[data-corner="tl"] { border-top-left-radius: var(--assembly-radius); }
+.consent-cell[data-corner="tr"] { border-top-right-radius: var(--assembly-radius); }
+.consent-cell[data-corner="bl"] { border-bottom-left-radius: var(--assembly-radius); }
+.consent-cell[data-corner="br"] { border-bottom-right-radius: var(--assembly-radius); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The pause: nothing shows yet (the box is laid out, so it can be measured) */
+  .consent-banner[data-phase="wait"] {
+    visibility: hidden;
+  }
+
+  .consent-banner:is([data-phase="wait"], [data-phase="assemble"]) .consent-tile,
+  .consent-banner:is([data-phase="wait"], [data-phase="assemble"]) .consent-reveal {
+    opacity: 0;
+  }
+
+  /* Each piece falls, accelerating, from just above the banner and locks */
+  .consent-piece {
+    animation: consent-fall var(--consent-fall) cubic-bezier(0.5, 0, 0.85, 0.45) var(--delay) both;
+  }
+
+  /* A soft glow as a piece locks, once */
+  .consent-cell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-fuchsia) 55%, transparent),
+      inset 0 0 12px color-mix(in oklab, var(--color-fuchsia) 18%, transparent);
+    opacity: 0;
+    animation: consent-lock 260ms var(--ease-out) calc(var(--delay) + var(--consent-fall) * 0.86) both;
+  }
+
+  /* The finished surface comes in over the assembled pieces (which stay
+     opaque underneath, so nothing behind shows through) and their seams
+     disappear under it; the pieces are removed once it is solid */
+  .consent-banner[data-phase="settle"] .consent-tile {
+    animation: consent-surface-in var(--consent-blend) var(--ease-out) both;
+  }
+  .consent-banner[data-phase="settle"] .consent-reveal {
+    animation: motion-rise var(--consent-reveal) var(--ease-out) calc(var(--consent-reveal-at) + var(--i, 0) * var(--consent-reveal-step)) both;
+  }
+
+  /* Exit: the surface gives way to the pieces underneath, which drop off the
+     bottom of the screen, accelerating, lowest first */
+  .consent-banner[data-phase="exit"] .consent-tile {
+    animation: consent-surface-out 100ms var(--ease-out) both;
+  }
+  .consent-banner[data-phase="exit"] .consent-piece {
+    animation: consent-drop var(--consent-drop) cubic-bezier(0.55, 0, 0.9, 0.4) var(--delay) both;
+  }
+  .consent-banner[data-phase="exit"] .consent-cell::after {
+    animation: none;
+  }
+}
+
+@keyframes consent-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--drop), 0);
+  }
+  25% {
+    opacity: 1;
+  }
+  86% {
+    transform: translate3d(0, 0, 0);
+  }
+  /* The snap: a hair low, then home */
+  93% {
+    transform: translate3d(0, 1.5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes consent-lock {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes consent-surface-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes consent-surface-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes consent-drop {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--shift), var(--below), 0);
+  }
+}
+
+/* ---------------------------------------------------------------------------
  * Reduced motion: nothing travels; colour and focus feedback remain
  * ------------------------------------------------------------------------- */
 

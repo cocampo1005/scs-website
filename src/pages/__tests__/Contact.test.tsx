@@ -5,9 +5,15 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendContactMessage } from "../../utils/contactApi";
 import Contact from "../Contact";
+import { track } from "../../analytics";
 
 vi.mock("../../utils/contactApi", () => ({ sendContactMessage: vi.fn() }));
 const send = vi.mocked(sendContactMessage);
+
+vi.mock("../../analytics", async (orig) => ({ ...(await orig<typeof import("../../analytics")>()), track: vi.fn() }));
+const tracked = vi.mocked(track);
+const leads = () => tracked.mock.calls.filter(([name]) => name === "generate_lead");
+const formErrors = () => tracked.mock.calls.filter(([name]) => name === "contact_form_error").map(([, p]) => (p as { error_type: string }).error_type);
 
 // Stands in for Cloudflare's widget: hands the form a fresh token on mount and
 // after every reset, as the real one does. `turnstile.issue = false` models a
@@ -275,6 +281,75 @@ describe("Contact page", () => {
     expect(w.dataLayer).toBeUndefined();
     expect(w.gtag).toBeUndefined();
     expect(document.querySelector('script[src*="google"]')).toBeNull();
+  });
+
+  describe("analytics", () => {
+    it("reports generate_lead exactly once, only when the server accepted the message, and never the form's contents", async () => {
+      send.mockResolvedValueOnce({ ok: false, error: "unavailable" }).mockResolvedValueOnce({ ok: true });
+      renderContact();
+      await userEvent.click(sendButton());
+      await screen.findByText("Please enter your name.");
+      expect(leads()).toHaveLength(0);
+
+      await fillValidForm();
+      await userEvent.click(sendButton());
+      await screen.findByText(/Couldn't send the message right now/);
+      expect(leads()).toHaveLength(0);
+
+      await userEvent.click(sendButton());
+      await screen.findByText(/we'll be in touch shortly/);
+      expect(leads()).toEqual([["generate_lead", { form_id: "contact", lead_source: "contact_form" }]]);
+      expect(formErrors()).toEqual(["validation", "unavailable"]);
+      expect(JSON.stringify(tracked.mock.calls)).not.toMatch(/Jane|jane@example|booking site/);
+
+      // The resend guard right after a success reports nothing
+      await fillValidForm();
+      await userEvent.click(sendButton());
+      await screen.findByText(/Please wait a moment/);
+      expect(leads()).toHaveLength(1);
+    });
+
+    it("reports no lead for a double submit, a verification failure, a rate limit or server field errors", async () => {
+      let finish: (value: { ok: true }) => void = () => {};
+      send
+        .mockResolvedValueOnce({ ok: false, error: "verification" })
+        .mockResolvedValueOnce({ ok: false, error: "rate_limited" })
+        .mockResolvedValueOnce({ ok: false, error: "validation", fields: { message: "Please keep your message under 5,000 characters." } })
+        .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      renderContact();
+      await fillValidForm();
+      await userEvent.click(sendButton());
+      await screen.findByText(/couldn't verify your browser/);
+      await userEvent.click(sendButton());
+      await screen.findByText(/Too many attempts/);
+      await userEvent.click(sendButton());
+      await screen.findByText("Please keep your message under 5,000 characters.");
+      expect(leads()).toHaveLength(0);
+      expect(formErrors()).toEqual(["verification", "rate_limited", "validation"]);
+
+      await userEvent.click(sendButton());
+      const form = document.getElementById("form") as HTMLFormElement;
+      form.requestSubmit();
+      form.requestSubmit();
+      finish({ ok: true });
+      await screen.findByText(/we'll be in touch shortly/);
+      expect(leads()).toHaveLength(1);
+    });
+
+    it("reports contact_form_start once, on the first focus in the form", async () => {
+      renderContact();
+      expect(tracked).not.toHaveBeenCalledWith("contact_form_start", expect.anything());
+      await userEvent.click(screen.getByRole("textbox", { name: /^Name/ }));
+      await userEvent.type(screen.getByRole("textbox", { name: /^Email/ }), "a");
+      expect(tracked.mock.calls.filter(([name]) => name === "contact_form_start")).toEqual([["contact_form_start", { form_id: "contact" }]]);
+    });
+
+    it("masks the form and the contact details in session recordings", () => {
+      renderContact();
+      expect(document.getElementById("form")).toHaveAttribute("data-clarity-mask", "true");
+      expect(screen.getByRole("link", { name: /christian@solidcodesolutionsllc.com/ })).toHaveAttribute("data-clarity-mask", "true");
+      expect(screen.getByRole("link", { name: /\+1 \(954\) 559-2944/ })).toHaveAttribute("data-clarity-mask", "true");
+    });
   });
 
   it("prefills an editable, project-specific message and the service for a similar-project link", async () => {

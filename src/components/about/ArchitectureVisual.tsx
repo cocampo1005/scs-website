@@ -1,5 +1,5 @@
 import { useRef, type PointerEvent } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "../../hooks/useMediaQuery";
 import "./architecture-visual.css";
 
 // Three isometric layers, people at the top, their problems in the middle and

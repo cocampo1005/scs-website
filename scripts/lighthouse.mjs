@@ -1,5 +1,5 @@
-// Lighthouse against the production build (`vite preview` on port 4173, started
-// here if it isn't already running). Fails when a page misses the budgets.
+// Lighthouse against the production build, served by the production Node server
+// on port 4173 (started here if nothing runs there yet). Fails when a page misses the budgets.
 //
 //   npm run build && npm run lighthouse
 //
@@ -30,7 +30,7 @@ async function reachable(url) {
 
 let preview = null;
 if (!(await reachable(BASE))) {
-  preview = spawn("npm", ["run", "preview", "--", "--port", "4173", "--strictPort"], { cwd: root, shell: true, stdio: "ignore" });
+  preview = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", "server/index.js", "dist"], { cwd: root, env: { ...process.env, PORT: "4173" }, stdio: "ignore" });
   for (let i = 0; i < 40 && !(await reachable(BASE)); i++) await new Promise((r) => setTimeout(r, 500));
 }
 

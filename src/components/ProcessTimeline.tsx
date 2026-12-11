@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "../hooks/useMediaQuery";
 import type { ProcessStep } from "../content/types";
 import { cn } from "./ui/cn";
 

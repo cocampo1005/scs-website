@@ -36,7 +36,7 @@ export function WebsiteCard({ study, span = { md: 6, lg: 6 }, compact = false }:
         </h3>
         <p className="m-0 text-sm leading-relaxed text-ink-muted">{compact ? study.teaser : study.headline}</p>
         <div className={cn("mt-auto flex flex-wrap gap-2", compact ? "pt-2" : "pt-3")}>
-          <LinkButton to={workPath(study.slug)} size="sm" variant="secondary">
+          <LinkButton to={workPath(study.slug)} size="sm" variant="secondary" cta="view_case_study" ctaLocation="website_card">
             Case study <ArrowIcon className="size-3.5" />
           </LinkButton>
           {site && (

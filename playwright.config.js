@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end checks against a production build (`vite preview`), or against a
+// End-to-end checks against a production build served by the production Node
+// server (prerendered pages, real 404s, redirects), or against a
 // deployed site with `BASE_URL=https://… npx playwright test`.
 // The local run builds its own copy into dist-e2e/ with Cloudflare's Turnstile
 // test site key (.env.e2e), so it works without the real key and never
@@ -28,7 +29,8 @@ export default defineConfig({
   webServer: live
     ? undefined
     : {
-        command: "npm run build:e2e && npm run preview -- --outDir dist-e2e --port 4173 --strictPort",
+        command: "npm run build:e2e && node --disable-warning=ExperimentalWarning server/index.js dist-e2e",
+        env: { PORT: "4173" },
         url: "http://localhost:4173",
         timeout: 180_000,
         reuseExistingServer: true,

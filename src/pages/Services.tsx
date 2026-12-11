@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import SEO from "../components/SEO";
-import JsonLd from "../components/JsonLd";
+import { PAGE_META } from "../seo/pages";
+import { services } from "../seo/schema";
 import { PageHeader } from "../components/layout/PageHeader";
 import { AppVignette } from "../components/AppVignette";
 import { ClosingCta } from "../components/ClosingCta";
@@ -14,7 +15,6 @@ import { WebsiteCard } from "../components/work/WebsiteCard";
 import { revealGroup } from "../motion/reveal";
 import { APPLICATION_TYPES, PROCESS, SERVICES, SERVICE_FAQ } from "../content/services";
 import { SOFTWARE_CASES, WEBSITE_CASES, workPath } from "../content/work";
-import { ORIGIN } from "../constants/seo";
 import { useScrollToHash } from "../hooks/useScrollToHash";
 
 const custom = SERVICES.find((s) => s.id === "custom")!;
@@ -40,30 +40,7 @@ export default function Services() {
   useScrollToHash();
   return (
     <>
-      <SEO
-        title="Custom Software & Website Development Services"
-        description="Custom software development for businesses, designed around your processes: records systems, scheduling, portals, finance tools and dashboards. Plus custom-coded business websites with real functionality built in."
-        path="/services"
-      >
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "ItemList",
-            name: "Solid Code Solutions services",
-            itemListElement: SERVICES.map((s, i) => ({
-              "@type": "ListItem",
-              position: i + 1,
-              item: {
-                "@type": "Service",
-                name: s.title,
-                description: s.description,
-                url: `${ORIGIN}/services#${s.id}`,
-                provider: { "@type": "Organization", name: "Solid Code Solutions LLC", url: `${ORIGIN}/` },
-              },
-            })),
-          }}
-        />
-      </SEO>
+      <SEO meta={PAGE_META["/services"]} schema={services()} />
 
       <PageHeader
         eyebrow="Services"

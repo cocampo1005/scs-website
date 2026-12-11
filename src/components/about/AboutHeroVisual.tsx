@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "../../hooks/useMediaQuery";
 import CubeLoader from "../CubeLoader";
 import SceneBoundary from "../SceneBoundary";
-import { hasWebGL } from "../../three/webgl";
+import { useWebGL } from "../../hooks/useWebGL";
 import { useInView } from "../../hooks/useInView";
 import { ArchitectureVisual } from "./ArchitectureVisual";
 
@@ -15,7 +15,7 @@ const StackCanvas = lazy(() => import("../about3d/StackCanvas"));
  */
 export function AboutHeroVisual({ hostRef }: { hostRef: RefObject<HTMLElement | null> }) {
   const reducedMotion = Boolean(useReducedMotion());
-  const [webgl] = useState(hasWebGL);
+  const webgl = useWebGL();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [stageRef, inView] = useInView<HTMLDivElement>({ threshold: 0.15 });

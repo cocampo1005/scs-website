@@ -9,19 +9,21 @@
   "scripts": {
     "dev": "vite",
     "dev:api": "node scripts/dev-api.mjs",
-    "build": "vite build && node scripts/check-dist.mjs dist",
-    "build:e2e": "vite build --mode e2e --outDir dist-e2e && node scripts/check-dist.mjs dist-e2e",
+    "build": "vite build && node scripts/prerender.mjs dist && node scripts/check-dist.mjs dist",
+    "build:e2e": "vite build --mode e2e --outDir dist-e2e && node scripts/prerender.mjs dist-e2e --mode e2e && node scripts/check-dist.mjs dist-e2e",
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "email:preview": "node server/tools/preview-emails.js",
     "lint": "eslint .",
-    "preview": "vite preview",
+    "preview": "node --disable-warning=ExperimentalWarning server/index.js dist",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run e2e",
     "typecheck": "tsc -p tsconfig.json",
     "lighthouse": "node scripts/lighthouse.mjs",
-    "models:optimize": "node scripts/optimize-models.mjs"
+    "models:optimize": "node scripts/optimize-models.mjs",
+    "og:images": "node scripts/og-images.mjs",
+    "analytics:verify": "node scripts/verify-analytics.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -59,6 +61,7 @@
     "globals": "^15.15.0",
     "jsdom": "^26.1.0",
     "lighthouse": "^13.6.0",
+    "sharp": "^0.35.6",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.32.1",
     "vite": "^6.4.6",

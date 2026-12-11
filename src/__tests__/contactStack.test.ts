@@ -69,8 +69,13 @@ describe("secrets and test keys", () => {
 });
 
 // Google Ads was removed on 10 Dec 2026. Nothing may bring it back unnoticed.
+// Google Analytics 4 (consent-gated, src/analytics/) is allowed; advertising is not.
 describe("no Google Ads integration remains", () => {
-  const ADS = /AW-\d{6,}|fireAdsLead|ADS_SEND_TO|googletagmanager|googleadservices|doubleclick|gtag\s*\(|dataLayer|recordConversion|send_to|_gcl_/;
+  const ADS =
+    /AW-\d{6,}|fireAdsLead|ADS_SEND_TO|googleadservices|doubleclick|recordConversion|send_to|_gcl_|["']conversion["']|(ad_storage|ad_user_data|ad_personalization)["']?\s*:\s*["']granted/;
+  // The Google tag itself may only be loaded by the analytics facade's GA4 loader
+  const GOOGLE_TAG = /googletagmanager|gtag\s*\(|dataLayer/;
+  const GA4_LOADER = "src/analytics/ga4.ts";
 
   it("in the site's source, HTML, public files or dependencies", () => {
     const sources = [...files("src"), ...files("public"), "index.html", ".env.example", "vite.config.js"].filter(
@@ -78,19 +83,36 @@ describe("no Google Ads integration remains", () => {
     );
     for (const file of sources.filter((f) => !/\.test\.|__tests__/.test(f))) {
       expect(read(file), file).not.toMatch(ADS);
+      if (file !== GA4_LOADER) expect(read(file), file).not.toMatch(GOOGLE_TAG);
     }
     const pkg = JSON.parse(read("package.json")) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
-    expect(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((d) => /gtag|google|ga4|gtm|analytics/i.test(d))).toEqual([]);
+    expect(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((d) => /gtag|google|ga4|gtm|analytics|clarity/i.test(d))).toEqual([]);
   });
 
   it("in the server code", () => {
     const server = [...files("server")].filter((f) => /\.js$/.test(f) && !/\.test\.js$|\/(var|vendor|node_modules)\//.test(f));
     expect(server.length).toBeGreaterThan(10);
-    for (const file of server) expect(read(file), file).not.toMatch(ADS);
+    for (const file of server) {
+      expect(read(file), file).not.toMatch(ADS);
+      expect(read(file), file).not.toMatch(GOOGLE_TAG);
+    }
   });
 
-  it("and the consent module that existed only for it is gone", () => {
-    expect([...files("src")].filter((f) => /consent|cookie/i.test(f))).toEqual([]);
-    expect(read("src/App.tsx")).not.toMatch(/Consent/);
+  it("the GA4 loader keeps every advertising signal off", () => {
+    const ga4 = read(GA4_LOADER);
+    expect(ga4).toContain("allow_google_signals: false");
+    expect(ga4).toContain("allow_ad_personalization_signals: false");
+    expect(ga4).toContain("send_page_view: false");
+    expect(ga4).toMatch(/ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "denied"/);
+    // The only signal ever granted is analytics_storage
+    expect(new Set([...ga4.matchAll(/(\w+)["']?\s*:\s*["']granted["']/g)].map((m) => m[1]))).toEqual(new Set(["analytics_storage"]));
+    expect(read("src/analytics/clarity.ts")).not.toMatch(/ad_Storage["']?\s*:\s*["']granted/);
+  });
+
+  it("and the consent module has only the analytics category", () => {
+    const consent = read("src/consent/consent.ts");
+    expect(consent).toMatch(/analytics: boolean/);
+    expect(consent).not.toMatch(/advertising|ads?:/i);
+    expect(read("src/App.tsx")).toMatch(/<ConsentProvider>/);
   });
 });

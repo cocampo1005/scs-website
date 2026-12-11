@@ -5,7 +5,7 @@ import PhoneInput from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
 import "../styles/phone-input.css";
 import SEO from "../components/SEO";
-import JsonLd from "../components/JsonLd";
+import { PAGE_META } from "../seo/pages";
 import { TurnstileWidget, type TurnstileHandle } from "../components/contact/TurnstileWidget";
 import { PageHeader } from "../components/layout/PageHeader";
 import { Accordion } from "../components/ui/Accordion";
@@ -16,11 +16,11 @@ import { INQUIRY_SERVICES } from "../content/contactForm";
 import { CONTACT } from "../content/site";
 import { CONTACT_FAQ, CONTACT_NEXT_STEPS } from "../content/services";
 import { findCaseStudy } from "../content/work";
-import { ORIGIN } from "../constants/seo";
 import { useScrollToHash } from "../hooks/useScrollToHash";
 import { validateContact, type ContactErrors } from "../utils/contactValidation";
 import { sendContactMessage } from "../utils/contactApi";
 import { similarProjectMessage } from "../utils/similarProjectLinks";
+import { track } from "../analytics";
 
 type FormState = {
   name: string;
@@ -122,7 +122,12 @@ function Field({
 
 function ContactDetail({ icon, label, href, value, className }: { icon: ReactNode; label: string; href: string; value: string; className?: string }) {
   return (
-    <a href={href} className={cn("tile tile-interactive flex items-center gap-4 p-4 text-ink no-underline sm:p-5", className)}>
+    <a
+      href={href}
+      data-clarity-mask="true"
+      data-analytics-location="contact_page"
+      className={cn("tile tile-interactive flex items-center gap-4 p-4 text-ink no-underline sm:p-5", className)}
+    >
       <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,var(--color-fuchsia-strong),var(--color-violet-strong))] text-white shadow-[0_10px_24px_-12px_rgb(192_38_211/0.8)]">
         {icon}
       </span>
@@ -148,6 +153,13 @@ export default function Contact() {
   // When the visitor started filling the form; the server treats near-instant sends as bots
   const startedAtRef = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
+  // Analytics: contact_form_start once per visit to the page, on the first focus or input
+  const formStartedRef = useRef(false);
+  const onFormEngaged = () => {
+    if (formStartedRef.current) return;
+    formStartedRef.current = true;
+    track("contact_form_start", { form_id: "contact" });
+  };
 
   useEffect(() => {
     startedAtRef.current = Date.now();
@@ -198,9 +210,11 @@ export default function Contact() {
     });
     if (Object.keys(errs).length) {
       showFieldErrors(errs);
+      track("contact_form_error", { form_id: "contact", error_type: "validation" });
       return;
     }
     if (!token) {
+      track("contact_form_error", { form_id: "contact", error_type: "verification" });
       setErrors({ verification: "Please wait for the security check to finish, then send again." });
       setStatus({ sending: false, ok: false, err: "The security check hasn't finished yet." });
       return;
@@ -229,9 +243,13 @@ export default function Contact() {
     if (!result.ok) {
       if (result.fields && Object.keys(result.fields).length) showFieldErrors(result.fields);
       else setStatus({ sending: false, ok: false, err: sendErrorMessage(result.error) });
+      track("contact_form_error", { form_id: "contact", error_type: result.error });
       return;
     }
 
+    // The server accepted the message: the one place a lead is reported.
+    // Never sent with the form's contents.
+    track("generate_lead", { form_id: "contact", lead_source: "contact_form" });
     setStatus({ sending: false, ok: true, err: "" });
     setLastSentAt(Date.now());
     startedAtRef.current = Date.now();
@@ -257,41 +275,7 @@ export default function Contact() {
 
   return (
     <>
-      <SEO
-        title="Contact"
-        description="Tell Solid Code Solutions about the project, problem or idea you have in mind. Reach us through the form, by email or by phone."
-        path="/contact"
-      >
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "ContactPage",
-            name: "Contact Solid Code Solutions",
-            url: `${ORIGIN}/contact`,
-            publisher: { "@type": "Organization", name: "Solid Code Solutions LLC", url: `${ORIGIN}/` },
-            contactPoint: [
-              {
-                "@type": "ContactPoint",
-                contactType: "customer support",
-                email: CONTACT.email,
-                telephone: CONTACT.phoneE164,
-                areaServed: "US, CO",
-                availableLanguage: ["en", "es"],
-              },
-            ],
-          }}
-        />
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
-              { "@type": "ListItem", position: 2, name: "Contact", item: `${ORIGIN}/contact` },
-            ],
-          }}
-        />
-      </SEO>
+      <SEO meta={PAGE_META["/contact"]} />
 
       <PageHeader
         eyebrow="Contact"
@@ -322,7 +306,16 @@ export default function Contact() {
 
           {/* Form */}
           <div className="tile tile-feature p-5 sm:col-span-2 sm:p-8 lg:col-span-7 lg:row-span-2 lg:self-start lg:p-9">
-            <form id="form" ref={formRef} onSubmit={onSubmit} noValidate className="grid scroll-mt-28 grid-cols-1 gap-5 sm:grid-cols-2">
+            {/* data-clarity-mask: session recordings never show what is typed here */}
+            <form
+              id="form"
+              ref={formRef}
+              onSubmit={onSubmit}
+              onFocusCapture={onFormEngaged}
+              onInputCapture={onFormEngaged}
+              noValidate
+              data-clarity-mask="true"
+              className="grid scroll-mt-28 grid-cols-1 gap-5 sm:grid-cols-2">
               {/* Honeypot: a field people never see or reach, which form-filling bots
                   complete. Off-screen rather than display:none (bots skip those),
                   inert and aria-hidden so neither keyboards nor screen readers find it,

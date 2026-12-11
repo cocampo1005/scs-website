@@ -248,7 +248,7 @@ const westonInternationalRealty: CaseStudy = {
     text: "Tell us where the information lives today and what visitors should be able to do with it. We'll map out how to connect it.",
   },
   seo: {
-    title: "Weston International Realty: real estate website with MLS integration",
+    title: "Weston International Realty: live MLS website",
     description:
       "A custom-coded real estate website for a South Florida brokerage, with live MLS listings through the Bridge API, property search, a map view, saved properties and inquiry forms.",
   },
@@ -473,7 +473,7 @@ const mercuryArtsPress: CaseStudy = {
     text: "Tell us who signs up, what you need to know about them and what you send. We'll suggest what a built-in system could look like.",
   },
   seo: {
-    title: "Mercury Arts Press: publishing website with a built-in subscriber CRM",
+    title: "Mercury Arts Press: website with subscriber CRM",
     description:
       "A custom-coded website for an independent publisher, with a built-in subscriber CRM: confirmed sign-ups, a publisher portal, a contact inbox and release announcements.",
   },
@@ -886,7 +886,7 @@ const bciInsurance: CaseStudy = {
     text: "Tell us which forms and documents your team handles most. We'll show how a website can collect, check and prepare them.",
   },
   seo: {
-    title: "BCI Insurance: brokerage website with guided intake forms",
+    title: "BCI Insurance: website with guided intake forms",
     description:
       "A custom-coded website for an independent insurance brokerage, with a client-service hub and guided intake forms. Form delivery and automatic PDF documents are the planned next phase.",
   },

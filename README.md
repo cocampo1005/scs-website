@@ -28,7 +28,7 @@ This repository is the company's own website, and it doubles as a working sample
 - **Fully typed and tested**, with unit, component, server and end-to-end tests.
 - **Accessible**, with an automated accessibility audit on every page.
 - **Fast**, with compressed 3D models and self-hosted fonts.
-- **Privacy-respecting**: no analytics, no advertising tags and no cookies of its own.
+- **Privacy-respecting**: no advertising; Google Analytics and Microsoft Clarity run only after a visitor accepts them.
 
 The site presents two services. Custom software development is the core of the business, and business websites are the secondary offering. Each case study walks through a real client project, from the problem to what was built and how it is used today.
 
@@ -62,9 +62,9 @@ The site presents two services. Custom software development is the core of the b
 - **A playable hero.** The homepage opens with a 3D cube puzzle built in React Three Fiber. When it's solved, a circuit animation runs across the grid, and a spotlight follows the pointer. The 3D canvas pauses off-screen, and the page falls back to a static image when WebGL isn't available.
 - **Optimised 3D assets.** Models are compressed with meshopt through glTF Transform. A custom script keeps full-precision vertex positions so the geometry stays exact.
 - **Accessibility built in.** The site has keyboard-operable puzzles, focus management in dialogs and a full reduced-motion mode. axe checks every page in the end-to-end suite. The last Lighthouse audit scored 100 for accessibility, best practices and SEO.
-- **Privacy by default.** No analytics, no advertising tags and no cookies of the site's own, so there is no cookie banner to dismiss. Fonts are self-hosted. The only third-party script is the Cloudflare security check, and only the contact page loads it.
+- **Privacy by default.** No advertising. Google Analytics and Microsoft Clarity stay off until a visitor accepts them in an accessible banner (Accept and Reject side by side, Privacy settings in the footer to change it later; a Global Privacy Control signal counts as a rejection). Fonts are self-hosted, and the only other third-party script is the Cloudflare security check, which only the contact page loads.
 - **A secure contact form.** A small Node.js server serves the site and the contact endpoint, which sends mail over SMTP with Nodemailer. Every message must pass a Cloudflare Turnstile check that the server verifies, plus rate limiting, origin checks and server-side validation that mirrors the client. A deterministic, weighted scoring module (which also weighs honeypot and timing signals) labels unsolicited sales pitches without discarding anything, and inquiries arrive as a branded HTML email with a plain-text alternative. Credentials live only in the host's environment variables, are checked at startup, and never enter the repository or the public build.
-- **SEO handled per page.** Every page has its own title, description, canonical URL, Open Graph tags and JSON-LD structured data. A test keeps the sitemap and `robots.txt` in sync with the app's routes, and the server answers exactly the pages in the sitemap, with a real 404 for anything else.
+- **SEO handled per page, in the first HTML.** Every page is prerendered at build time with its own title, description, canonical URL, Open Graph image and JSON-LD structured data, then hydrated in the browser. The build generates the sitemap and fails if a page's tags are missing or duplicated; the server gives each page one address (301s for www, trailing slashes and old links) and a real 404 for anything else. See `docs/seo-and-analytics.md`.
 
 ## Tech stack
 
@@ -129,7 +129,7 @@ src/
   content/          Typed site content: services, case studies, screenshots, contact details
   hooks/, utils/    Shared hooks, contact form validation and the API client
 server/             The Node.js server: static site, redirects, and the contact endpoint (validation, Turnstile, spam scoring, email templates) with its tests
-public/             Static files: 3D models, fonts, robots.txt, sitemap
+public/             Static files: 3D models, fonts, robots.txt, social preview images
 e2e/                Playwright end-to-end and accessibility tests
 scripts/            Local contact endpoint, public-build check, model optimisation, Lighthouse
 docs/               Design decisions, deployment and privacy notes

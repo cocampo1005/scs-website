@@ -58,6 +58,10 @@ contract and documents each one; the server reads nothing else.
 | `SMTP_PASSWORD` | the mailbox's app password | yes |
 | `CONTACT_TO_EMAIL` | `christian@solidcodesolutionsllc.com` | |
 | `CONTACT_IP_SALT` | 64 random hex characters | yes |
+| `VITE_GA4_MEASUREMENT_ID` | `G-82SWBNDSBB` | public |
+| `VITE_ENABLE_ANALYTICS` | `true` to turn Google Analytics on (after visitor consent); anything else keeps it off. Turn on only after the remaining items under "Before turning analytics on" in `docs/seo-and-analytics.md` are done (the dashboard fixes were made and verified on 11 Dec 2026) and a fresh `npm run analytics:verify` passes | |
+| `VITE_CLARITY_PROJECT_ID` | `zrara4mylv` | public |
+| `VITE_ENABLE_CLARITY` | `true` to turn Microsoft Clarity on (after visitor consent) | |
 
 Optional ones (sender name, extra origins, data folder, proxy header,
 timezone…) have defaults; see `.env.example`.
@@ -65,7 +69,9 @@ timezone…) have defaults; see `.env.example`.
 The variables are needed at **runtime**. The build needs none of them: if
 Hostinger also exposes them to the build, Vite compiles the site key in and
 `check-dist` confirms no secret value reached `dist/`; if not, the server
-supplies the site key at runtime. Secrets never have a `VITE_` prefix (the
+supplies the site key at runtime. The same goes for the analytics IDs: the
+server writes them into every page at startup, so turning a switch on or off
+needs only a restart. Secrets never have a `VITE_` prefix (the
 build fails if one does).
 
 ### Startup check
@@ -104,10 +110,17 @@ unavailable and the log says why.
    restarts the app; watch the build log, then the runtime log for the
    startup line above.
 4. Smoke test the live site: pages load, an unknown address returns 404,
-   `/projects?case=meowmax` redirects, and
+   `/projects?case=meowmax` redirects, `https://www.solidcodesolutionsllc.com/work/`
+   redirects in one hop to `https://solidcodesolutionsllc.com/work`,
+   `view-source:` of a case study shows its own title and content, and
    `BASE_URL=https://solidcodesolutionsllc.com npx playwright test` passes
    (its contact tests are mocked, so nothing is sent). Then send one real
    message through the form and check it arrives.
+
+Search Console, Bing, analytics and the other checks outside the repository
+are in `docs/seo-and-analytics.md`, whose "Release checklist" is the full list
+for this release, including what must be fixed in the GA4 and Google Ads
+dashboards before `VITE_ENABLE_ANALYTICS` is turned on.
 
 ## Rollback
 

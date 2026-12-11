@@ -1,14 +1,10 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
 
-// index.html carries default tags for clients that do not run JavaScript.
-// Pages render their own through <SEO>, so drop the defaults to avoid duplicates.
-document.querySelectorAll("[data-static-seo]").forEach((el) => el.remove());
-
-// The site no longer has optional cookies or a consent banner. Returning
-// visitors may still hold the choice the old banner stored; forget it.
+// The consent banner removed on 10 Dec 2026 stored its choice under this key;
+// the current one uses its own (src/consent), so forget the old answer.
 try {
   window.localStorage.removeItem("scs:consent");
 } catch {
@@ -18,8 +14,19 @@ try {
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 
-createRoot(root).render(
+const app = (
   <StrictMode>
     <App />
-  </StrictMode>,
+  </StrictMode>
 );
+
+// The build prerenders every page (scripts/prerender.mjs). Its head tags are
+// marked so they can go before hydrating: <SEO> renders its own, which React
+// hoists into <head>, and keeping both would duplicate them. The dev server
+// has no prerendered markup, so it renders from scratch.
+if (root.firstElementChild) {
+  document.head.querySelectorAll("[data-prerendered]").forEach((el) => el.remove());
+  hydrateRoot(root, app);
+} else {
+  createRoot(root).render(app);
+}

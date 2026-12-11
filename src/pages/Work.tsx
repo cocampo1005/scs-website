@@ -1,13 +1,14 @@
 import SEO from "../components/SEO";
-import JsonLd from "../components/JsonLd";
+import { PAGE_META } from "../seo/pages";
+import { caseStudyList } from "../seo/schema";
+import { absoluteUrl } from "../constants/seo";
 import { PageHeader } from "../components/layout/PageHeader";
 import { ClosingCta } from "../components/ClosingCta";
 import { FeaturedProject } from "../components/work/FeaturedProject";
 import { WebsiteCard } from "../components/work/WebsiteCard";
 import { Bento } from "../components/ui/Bento";
 import { Container, SectionHeading } from "../components/ui/Section";
-import { SOFTWARE_CASES, WEBSITE_CASES, workPath } from "../content/work";
-import { ORIGIN } from "../constants/seo";
+import { SOFTWARE_CASES, WEBSITE_CASES } from "../content/work";
 import { useScrollToHash } from "../hooks/useScrollToHash";
 import { revealGroup } from "../motion/reveal";
 
@@ -15,25 +16,7 @@ export default function Work() {
   useScrollToHash();
   return (
     <>
-      <SEO
-        title="Work: Custom Software Case Studies"
-        description="Custom software in daily use: a records management platform, a scheduling platform and our own financial management platform, each built around a real business process, plus custom-coded websites with working functionality built in."
-        path="/work"
-      >
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "CollectionPage",
-            name: "Work by Solid Code Solutions",
-            url: `${ORIGIN}/work`,
-            hasPart: [...SOFTWARE_CASES, ...WEBSITE_CASES].map((c) => ({
-              "@type": "Article",
-              headline: c.title,
-              url: `${ORIGIN}${workPath(c.slug)}`,
-            })),
-          }}
-        />
-      </SEO>
+      <SEO meta={PAGE_META["/work"]} schema={[caseStudyList("/work", [...SOFTWARE_CASES, ...WEBSITE_CASES])]} page={{ mainEntity: `${absoluteUrl("/work")}#case-studies` }} />
 
       <PageHeader
         eyebrow="Work"

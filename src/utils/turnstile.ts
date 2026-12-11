@@ -1,6 +1,7 @@
 // Cloudflare Turnstile: the site key, and a loader for Cloudflare's script.
 // The script is requested only by the page that renders a widget (the contact
 // page), never site-wide. The matching secret key lives on the server only.
+import { servedValue } from "../config/runtime";
 
 /** Cloudflare's published "always passes" site key, for development and tests */
 export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
@@ -10,8 +11,6 @@ export const TURNSTILE_ACTION = "contact";
 
 const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
-/** Set by the Node server from VITE_TURNSTILE_SITE_KEY at runtime (server/app.js) */
-const SITE_KEY_META = "scs-turnstile-site-key";
 
 /**
  * The public site key, VITE_TURNSTILE_SITE_KEY. In production the server also
@@ -22,8 +21,7 @@ const SITE_KEY_META = "scs-turnstile-site-key";
  * unavailable instead of quietly running without verification.
  */
 export function turnstileSiteKey(): string {
-  const served = document.querySelector<HTMLMetaElement>(`meta[name="${SITE_KEY_META}"]`)?.content.trim() ?? "";
-  const key = served || (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
+  const key = servedValue("turnstileSiteKey") || (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
   return key || (import.meta.env.DEV ? TURNSTILE_TEST_SITE_KEY : "");
 }
 

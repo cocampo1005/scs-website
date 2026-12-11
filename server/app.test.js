@@ -1,11 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { SITE_KEY_META, createApp, withSiteKey } from "./app.js";
+import { createApp } from "./app.js";
+import { RUNTIME_META } from "./public-config.js";
 
 const SITE_KEY = "0x4AAAAAAAexampleKey01";
+const GA4_ID = "G-TEST123456";
 const BIG_JS = `console.log(${JSON.stringify("x".repeat(4000))});`;
 
 /** A small built site, with the files a build must never serve mixed in */
@@ -15,10 +17,14 @@ function fixture() {
     mkdirSync(join(dir, path, ".."), { recursive: true });
     writeFileSync(join(dir, path), body);
   };
-  put("index.html", "<!doctype html><html><head><title>SCS</title></head><body><div id=root></div></body></html>");
+  // Prerendered pages (scripts/prerender.mjs), each with its own title
+  for (const path of ["/", "/work", "/work/meowmax", "/contact"]) {
+    put(`${path.slice(1)}/index.html`.replace(/^\//, ""), `<!doctype html><html><head><title>${path}</title></head><body><div id=root></div></body></html>`);
+  }
+  put("404.html", "<!doctype html><html><head><title>Not found</title></head><body><div id=root></div></body></html>");
   put("assets/index-abc123.js", BIG_JS);
   put("robots.txt", "User-agent: *\nAllow: /\n");
-  put("sitemap.xml", ["/", "/work", "/work/meowmax", "/contact"].map((p) => `<url><loc>https://solidcodesolutionsllc.com${p}</loc></url>`).join("\n"));
+  put("sitemap.xml", "<urlset></urlset>");
   put(".well-known/gpc.json", '{"gpc":true}');
   put(".htaccess", "deny");
   put(".env", "SMTP_PASSWORD=nope");
@@ -44,7 +50,13 @@ beforeAll(async () => {
       return { status: 200, body: { ok: true }, headers: {} };
     },
   });
-  const app = createApp({ distDir: dir, contact, turnstileSiteKey: SITE_KEY, trustedProxies: ["127.0.0.0/8", "::1/128"] });
+  const app = createApp({
+    distDir: dir,
+    contact,
+    publicConfig: { turnstileSiteKey: SITE_KEY, ga4MeasurementId: GA4_ID, clarityProjectId: "" },
+    canonicalHost: "solidcodesolutionsllc.com",
+    trustedProxies: ["127.0.0.0/8", "::1/128"],
+  });
   server = createServer(app);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
   const address = /** @type {import("node:net").AddressInfo} */ (server.address());
@@ -59,24 +71,62 @@ afterAll(() => {
 const get = (/** @type {string} */ path, /** @type {RequestInit} */ init = {}) => fetch(base + path, { redirect: "manual", ...init });
 
 describe("pages", () => {
-  it("serves every page in the sitemap with the app shell, and the site key", async () => {
-    for (const path of ["/", "/work", "/work/", "/work/meowmax", "/contact"]) {
+  it("serves each page's own prerendered HTML, with the public settings", async () => {
+    for (const path of ["/", "/work", "/work/meowmax", "/contact"]) {
       const res = await get(path);
       expect(res.status, path).toBe(200);
       expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
       expect(res.headers.get("cache-control")).toBe("no-cache");
       const html = await res.text();
-      expect(html).toContain('<div id=root>');
-      expect(html).toContain(`<meta name="${SITE_KEY_META}" content="${SITE_KEY}" />`);
+      expect(html).toContain(`<title>${path}</title>`);
+      expect(html).toContain(`<meta name="${RUNTIME_META.turnstileSiteKey}" content="${SITE_KEY}" />`);
+      expect(html).toContain(`<meta name="${RUNTIME_META.ga4MeasurementId}" content="${GA4_ID}" />`);
+      // An empty setting writes no tag
+      expect(html).not.toContain(RUNTIME_META.clarityProjectId);
     }
   });
 
-  it("answers unknown addresses with a real 404 and the app's Not Found page", async () => {
-    for (const path of ["/nope", "/work/unknown-study", "/services/extra"]) {
+  it("answers unknown addresses with a real 404 and the Not Found page", async () => {
+    for (const path of ["/nope", "/work/unknown-study", "/services/extra", "/404.html", "/404", "/about.html"]) {
       const res = await get(path);
       expect(res.status, path).toBe(404);
-      expect(await res.text()).toContain("<div id=root>");
+      const html = await res.text();
+      expect(html, path).toContain("<title>Not found</title>");
+      expect(html, path).toContain(`content="${SITE_KEY}"`);
     }
+  });
+
+  it("redirects every other spelling of a page to its one address", async () => {
+    const cases = [
+      ["/work/", "/work"],
+      ["/work/meowmax/", "/work/meowmax"],
+      ["/contact/?ref=x", "/contact?ref=x"],
+      ["/index.html", "/"],
+      ["/work/index.html", "/work"],
+      ["/work/meowmax/index.html", "/work/meowmax"],
+    ];
+    for (const [from, to] of cases) {
+      const res = await get(/** @type {string} */ (from));
+      expect(res.status, from).toBe(301);
+      expect(res.headers.get("location"), from).toBe(to);
+    }
+  });
+
+  it("never redirects to another host", async () => {
+    // "//evil.example/" must not become a protocol-relative Location
+    const res = await fetch(`${base}//evil.example/`, { redirect: "manual" });
+    const location = res.headers.get("location") ?? "";
+    expect(location.startsWith("//")).toBe(false);
+  });
+
+  it("sends the www host to the canonical host, keeping the path", async () => {
+    // fetch can't set Host, so a plain request
+    const res = await new Promise((resolve, reject) => {
+      request(`${base}/work/?a=1`, { headers: { Host: "www.solidcodesolutionsllc.com" } }, resolve).on("error", reject).end();
+    });
+    const { statusCode, headers } = /** @type {import("node:http").IncomingMessage} */ (res);
+    expect(statusCode).toBe(301);
+    expect(headers.location).toBe("https://solidcodesolutionsllc.com/work?a=1");
   });
 
   it("sends security headers", async () => {
@@ -132,8 +182,8 @@ describe("redirects", () => {
       ["/projects?case=street-cat-clinic", "/work/street-cat-clinic"],
       ["/projects?case=unknown", "/work"],
       ["/projects", "/work"],
-      ["/work/let-me-style-your-career", "/work"],
-      ["/work/bio-coatings-blast-it-off/", "/work"],
+      ["/work/let-me-style-your-career", "/work#websites"],
+      ["/work/bio-coatings-blast-it-off/", "/work#websites"],
     ];
     for (const [from, to] of cases) {
       const res = await get(/** @type {string} */ (from));
@@ -193,11 +243,3 @@ describe("contact endpoint", () => {
   });
 });
 
-describe("site key in the page", () => {
-  it("adds only a key in Cloudflare's format", () => {
-    const html = "<html><head></head></html>";
-    expect(withSiteKey(html, SITE_KEY)).toContain(`content="${SITE_KEY}"`);
-    expect(withSiteKey(html, '"><script>alert(1)</script>')).toBe(html);
-    expect(withSiteKey(html, "")).toBe(html);
-  });
-});

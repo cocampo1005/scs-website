@@ -383,18 +383,21 @@ anything genuine in there is a rule to loosen (lower its weight in
 
 ## Google Ads: removed
 
-The site no longer loads or calls anything from Google. Removed on 10 Dec
-2026: the gtag loader and Consent Mode code (`src/consent/`, which existed
+The site no longer loads Google Ads or any advertising tag. (Google Analytics
+4 and Microsoft Clarity were added on 11 Dec 2026, only after a visitor's
+consent and with advertising signals denied; see `docs/seo-and-analytics.md`.)
+Removed on 10 Dec 2026: the gtag loader and Consent Mode code (`src/consent/`, which existed
 only for the Ads tag), the conversion call after a successful send, the cookie
 banner and settings dialog, the footer's "Cookie settings" button, their
 tests, and the two documents that described them. A unit test
-(`src/__tests__/contactStack.test.ts`) and an e2e test fail if a Google tag,
-a `dataLayer` or a request to a Google ad host reappears.
+(`src/__tests__/contactStack.test.ts`), `scripts/check-dist.mjs` and an e2e
+test fail if an Ads tag, a conversion or a request to a Google ad host
+reappears; gtag and the `dataLayer` are allowed only in `src/analytics/ga4.ts`.
 
 Kept on purpose: the SEO metadata and JSON-LD, `robots.txt`, `sitemap.xml`,
 and `/.well-known/gpc.json` (the site sells and shares nothing, so the
-statement holds). There was no Google Analytics, Tag Manager container or
-Search Console verification tag in the repository to keep or remove.
+statement holds). There was no Tag Manager container or Search Console
+verification tag in the repository to keep or remove.
 
 Outside the repository, to check by hand:
 

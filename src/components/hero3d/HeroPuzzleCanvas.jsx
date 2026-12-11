@@ -48,6 +48,7 @@ export default function HeroPuzzleCanvas({
   stage,
   onSolved,
   onReady,
+  onDragStart,
   onContextLost,
   // Start assembled without animating (a solve restored from this session)
   restored = false,
@@ -93,6 +94,7 @@ export default function HeroPuzzleCanvas({
           reducedMotion={reducedMotion}
           onSolved={onSolved}
           onReady={onReady}
+          onDragStart={onDragStart}
         />
       </Suspense>
     </Canvas>

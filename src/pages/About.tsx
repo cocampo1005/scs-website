@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import SEO from "../components/SEO";
-import JsonLd from "../components/JsonLd";
+import { PAGE_META } from "../seo/pages";
 import SolidPuzzle from "../components/SolidPuzzle";
 import { AboutHeroVisual } from "../components/about/AboutHeroVisual";
 import { ClosingCta } from "../components/ClosingCta";
@@ -8,37 +8,13 @@ import { ArrowIcon, LinkButton } from "../components/ui/Button";
 import { Container, Eyebrow, Section } from "../components/ui/Section";
 import { GridBackdrop } from "../components/ui/GridBackdrop";
 import { ABOUT_DIFFERENTIATORS, MISSION, VISION } from "../content/services";
-import { ORIGIN } from "../constants/seo";
 import { reveal, revealGroup } from "../motion/reveal";
 
 export default function About() {
   const heroRef = useRef<HTMLElement>(null);
   return (
     <>
-      <SEO
-        title="About"
-        description="Solid Code Solutions builds custom software around the people, processes and goals of each business. Learn what makes us different and the SOLID principles behind our name."
-        path="/about"
-      >
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "AboutPage",
-            name: "About Solid Code Solutions",
-            url: `${ORIGIN}/about`,
-          }}
-        />
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
-              { "@type": "ListItem", position: 2, name: "About", item: `${ORIGIN}/about` },
-            ],
-          }}
-        />
-      </SEO>
+      <SEO meta={PAGE_META["/about"]} />
 
       {/* Hero: the statement, and a system built in layers around people */}
       <section ref={heroRef} aria-labelledby="page-title" className="relative isolate overflow-hidden pt-[104px] pb-12 lg:pt-[140px] lg:pb-20">
@@ -50,9 +26,10 @@ export default function About() {
               Software should adapt to people. <span className="text-gradient">Not the other way around.</span>
             </h1>
             <p className="m-0 max-w-[560px] text-[17px] leading-relaxed text-ink-muted lg:text-[19px]">
-              Solid Code Solutions creates custom digital solutions for businesses that need more than a generic
-              application. Our focus is understanding the people, processes and goals behind each project, then
-              building dependable software designed around them.
+              Solid Code Solutions is a South Florida software company creating custom digital solutions for
+              businesses that need more than a generic application, locally and remotely. Our focus is understanding
+              the people, processes and goals behind each project, then building dependable software designed around
+              them.
             </p>
             <div className="flex flex-col gap-3 pt-1 sm:flex-row">
               <LinkButton to="/contact">

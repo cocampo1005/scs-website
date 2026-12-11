@@ -1,5 +1,5 @@
 import { useRef, type PointerEvent } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "../hooks/useMediaQuery";
 import { BlockField } from "./BlockField";
 import { ArrowIcon, LinkButton } from "./ui/Button";
 import { Container, Eyebrow } from "./ui/Section";
@@ -60,11 +60,11 @@ export function ClosingCta({
             </h2>
             <p className="m-0 max-w-[600px] text-base leading-relaxed text-ink-muted sm:text-lg">{text}</p>
             <div className="mt-3 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:justify-center">
-              <LinkButton to={primary.to}>
+              <LinkButton to={primary.to} cta="closing_primary" ctaLocation="closing">
                 {primary.label} <ArrowIcon />
               </LinkButton>
               {secondary && (
-                <LinkButton to={secondary.to} variant="secondary">
+                <LinkButton to={secondary.to} variant="secondary" cta="closing_secondary" ctaLocation="closing">
                   {secondary.label}
                 </LinkButton>
               )}

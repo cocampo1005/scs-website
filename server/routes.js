@@ -10,7 +10,7 @@ export const LEGACY_CASE_KEYS = {
   meowmax: "meowmax",
 };
 
-/** Case studies that were taken down; their addresses lead to the work page */
+/** Case studies that were taken down; their addresses lead to the work page's websites */
 export const RETIRED_SLUGS = ["let-me-style-your-career", "bio-coatings-blast-it-off"];
 
 /**
@@ -25,6 +25,6 @@ export function redirectFor(pathname, query) {
     return slug ? `/work/${slug}` : "/work";
   }
   const retired = pathname.match(/^\/work\/([a-z0-9-]+)$/)?.[1];
-  if (retired && RETIRED_SLUGS.includes(retired)) return "/work";
+  if (retired && RETIRED_SLUGS.includes(retired)) return "/work#websites";
   return null;
 }

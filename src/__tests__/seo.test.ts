@@ -1,32 +1,47 @@
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PAGE_PATHS } from "../routes";
-import { DEFAULT_OG_IMAGE, ORIGIN } from "../constants/seo";
+import { PAGE_PATHS, TOP_LEVEL_PATHS } from "../routes";
+import { DEFAULT_OG_IMAGE, ORIGIN, absoluteUrl } from "../constants/seo";
+import { CASE_STUDIES } from "../content/work";
+import { NOT_FOUND_META, PAGE_META, caseStudyMeta, type PageMeta } from "../seo/pages";
+import { IDS, breadcrumb, caseStudy, caseStudyList, graph, organization, services, webPage } from "../seo/schema";
 
 const root = resolve(__dirname, "../..");
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
 
-describe("crawler files", () => {
-  it("sitemap lists exactly the app's pages", () => {
-    const locs = [...read("public/sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!.replace(ORIGIN, ""));
-    expect(locs.sort()).toEqual([...PAGE_PATHS].sort());
+/** Every indexable page's metadata, in route order */
+const ALL_META: PageMeta[] = [...TOP_LEVEL_PATHS.map((p) => PAGE_META[p]), ...CASE_STUDIES.map(caseStudyMeta)];
+const fullTitle = (m: PageMeta) => (m.exactTitle ? m.title : `${m.title} | Solid Code Solutions`);
+
+describe("page metadata", () => {
+  it("covers exactly the app's routes, each under its own path", () => {
+    expect(ALL_META.map((m) => m.path)).toEqual([...PAGE_PATHS]);
   });
 
-  it("robots.txt allows crawling and points at the sitemap", () => {
-    const robots = read("public/robots.txt");
-    expect(robots).toMatch(/^User-agent: \*/m);
-    expect(robots).toContain(`Sitemap: ${ORIGIN}/sitemap.xml`);
+  it("gives every page a unique title and description", () => {
+    expect(new Set(ALL_META.map(fullTitle)).size).toBe(ALL_META.length);
+    expect(new Set(ALL_META.map((m) => m.description)).size).toBe(ALL_META.length);
   });
 
-  it("is served by the Node server, which reads its pages from the built sitemap", () => {
-    // Routing, redirects and real 404s are tested in server/app.test.js and server/routes.test.js
-    expect(read("server/app.js")).toContain("sitemap.xml");
+  it("keeps titles and descriptions to lengths search results show", () => {
+    for (const m of ALL_META) {
+      expect(fullTitle(m).length, m.path).toBeLessThanOrEqual(72);
+      expect(m.title.length, m.path).toBeGreaterThan(5);
+      expect(m.description.length, m.path).toBeGreaterThanOrEqual(70);
+      expect(m.description.length, m.path).toBeLessThanOrEqual(200);
+      expect(m.noindex, m.path).toBeFalsy();
+    }
   });
 
-  it("publishes no Apache or PHP files: the Node server replaced them", () => {
-    expect(existsSync(resolve(root, "public/.htaccess"))).toBe(false);
-    expect(existsSync(resolve(root, "public/api"))).toBe(false);
+  it("builds clean absolute canonicals without query strings or fragments", () => {
+    expect(absoluteUrl("/work?utm_source=x#top")).toBe(`${ORIGIN}/work`);
+    expect(absoluteUrl("/")).toBe(`${ORIGIN}/`);
+    expect(ORIGIN).toMatch(/^https:\/\/[^/]+$/);
+  });
+
+  it("keeps the Not Found page out of search results", () => {
+    expect(NOT_FOUND_META.noindex).toBe(true);
   });
 });
 
@@ -37,17 +52,67 @@ describe("social previews", () => {
     expect(statSync(file).size).toBeLessThan(300_000);
   });
 
-  it("index.html carries static title, description and Open Graph tags", () => {
-    const html = read("index.html");
-    for (const tag of [
-      /<title data-static-seo>[^<]*Custom Software/,
-      /name="description"/,
-      /property="og:title"/,
-      /property="og:image" content="https:\/\/solidcodesolutionsllc\.com\/og-default\.jpg"/,
-      /name="twitter:card" content="summary_large_image"/,
-    ]) {
-      expect(html).toMatch(tag);
+  it("every case study has its own preview image (npm run og:images)", () => {
+    for (const study of CASE_STUDIES) {
+      const image = caseStudyMeta(study).image!;
+      const file = resolve(root, "public", image.url.slice(1));
+      expect(existsSync(file), image.url).toBe(true);
+      expect(statSync(file).size, image.url).toBeLessThan(300_000);
     }
+  });
+
+  it("index.html leaves a place for each page's prerendered tags", () => {
+    const html = read("index.html");
+    expect(html).toContain("<!--app-head-->");
+    expect(html).toContain('<div id="root"><!--app-html--></div>');
+    // Titles and descriptions come from the prerender only, never a shared default
+    expect(html).not.toMatch(/<title|name="description"/);
+  });
+});
+
+describe("structured data", () => {
+  const json = JSON.stringify([
+    graph(webPage(PAGE_META["/"]), ...services()),
+    ...CASE_STUDIES.map((s) => graph(webPage(caseStudyMeta(s), { breadcrumb: true }), caseStudy(s), breadcrumb(caseStudyMeta(s).path, []))),
+    caseStudyList("/work", CASE_STUDIES),
+  ]);
+
+  it("states nothing the site can't back up", () => {
+    for (const claim of ["aggregateRating", "review", "priceRange", "offers\":{\"price", "address", "geo", "foundingDate", "numberOfEmployees", "award", "founder", "openingHours"]) {
+      expect(json, claim).not.toContain(`"${claim}`);
+    }
+  });
+
+  it("describes the business as an Organization, not a LocalBusiness that would need an address", () => {
+    const org = organization();
+    expect(org["@type"]).toBe("Organization");
+    expect(org["@id"]).toBe(IDS.organization);
+  });
+
+  it("links every node to the same business and site", () => {
+    const g = graph(webPage(PAGE_META["/about"])) as { "@graph": Record<string, unknown>[] };
+    const page = g["@graph"].find((n) => n["@type"] === "AboutPage")!;
+    expect(page.isPartOf).toEqual({ "@id": IDS.website });
+    expect(page.about).toEqual({ "@id": IDS.organization });
+    for (const node of services()) expect(node.provider).toEqual({ "@id": IDS.organization });
+  });
+});
+
+describe("crawler files", () => {
+  it("robots.txt allows crawling and points at the sitemap", () => {
+    const robots = read("public/robots.txt");
+    expect(robots).toMatch(/^User-agent: \*/m);
+    expect(robots).toContain(`Sitemap: ${ORIGIN}/sitemap.xml`);
+  });
+
+  it("the sitemap is generated by the build, not kept by hand", () => {
+    // scripts/prerender.mjs writes it from src/routes.ts (tested in scripts/prerender.test.js)
+    expect(existsSync(resolve(root, "public/sitemap.xml"))).toBe(false);
+  });
+
+  it("publishes no Apache or PHP files: the Node server replaced them", () => {
+    expect(existsSync(resolve(root, "public/.htaccess"))).toBe(false);
+    expect(existsSync(resolve(root, "public/api"))).toBe(false);
   });
 });
 

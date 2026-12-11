@@ -120,10 +120,10 @@ export function FeaturedProject({ study, index, reverse = false }: { study: Case
         <p className="m-0 border-l-2 border-focus/60 pl-3.5 text-sm italic leading-relaxed text-ink-muted">{study.benefit}</p>
 
         <div className="mt-auto flex flex-col gap-3 pt-2 sm:flex-row">
-          <LinkButton to={workPath(study.slug)}>
+          <LinkButton to={workPath(study.slug)} cta="view_case_study" ctaLocation="featured_project">
             View case study <ArrowIcon />
           </LinkButton>
-          <LinkButton to={buildStartSimilarLink(study.slug, study.name)} variant="secondary">
+          <LinkButton to={buildStartSimilarLink(study.slug, study.name)} variant="secondary" ctaLocation="featured_project">
             Start a similar project
           </LinkButton>
         </div>

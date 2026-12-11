@@ -2,11 +2,14 @@ import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 import { blockTurnstile, stubTurnstile } from "./turnstile.js";
+import { presetConsent } from "./analytics.js";
 
 // The contact page's security check is a stand-in here (e2e/turnstile.js);
-// Cloudflare's own iframe is theirs to audit.
-test.beforeEach(async ({ page }) => {
+// Cloudflare's own iframe is theirs to audit. A stored rejection keeps the
+// privacy banner out of the page audits; it is audited on its own below.
+test.beforeEach(async ({ page }, testInfo) => {
   await stubTurnstile(page);
+  if (!testInfo.title.includes("privacy banner")) await presetConsent(page, false);
 });
 
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
@@ -46,5 +49,14 @@ test("the contact form passes axe when the security check cannot load", async ({
   await page.goto("/contact");
   await expect(page.getByText(/The security check couldn't load/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(blocking(await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())).toEqual([]);
+});
+
+test("the privacy banner and the privacy settings dialog pass axe", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Privacy choices" })).toBeVisible();
+  expect(blocking(await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())).toEqual([]);
+  await page.getByRole("button", { name: "Customize" }).click();
+  await expect(page.getByRole("dialog", { name: "Choose what this site may use" })).toBeVisible();
   expect(blocking(await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())).toEqual([]);
 });

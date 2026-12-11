@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import SEO from "../components/SEO";
-import JsonLd from "../components/JsonLd";
+import { PAGE_META } from "../seo/pages";
+import { services } from "../seo/schema";
 import HomeHero from "../components/hero/HomeHero";
 import { AppVignette, BlankVignette } from "../components/AppVignette";
 import { ClosingCta } from "../components/ClosingCta";
@@ -11,11 +12,9 @@ import { Bento, TagList, Tile } from "../components/ui/Bento";
 import { ArrowIcon, LinkButton } from "../components/ui/Button";
 import { Container, Eyebrow, Section, SectionHeading } from "../components/ui/Section";
 import { GridBackdrop } from "../components/ui/GridBackdrop";
-import { CONTACT } from "../content/site";
 import { APPLICATION_TYPES, DIFFERENTIATORS, PROCESS, SERVICES } from "../content/services";
 import { mmDesktopScreenshots } from "../content/screenshots";
 import { SOFTWARE_CASES, WEBSITE_CASES } from "../content/work";
-import { ORIGIN } from "../constants/seo";
 import { reveal, revealGroup } from "../motion/reveal";
 
 const custom = SERVICES.find((s) => s.id === "custom")!;
@@ -234,32 +233,7 @@ function FeaturedWork() {
 export default function Home() {
   return (
     <>
-      <SEO
-        title="Custom Software Development"
-        description="Solid Code Solutions designs and builds custom software for businesses: records systems, scheduling and booking, portals, finance and admin tools, dashboards and the custom-coded websites to go with them."
-        path="/"
-      >
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "ProfessionalService",
-            name: "Solid Code Solutions LLC",
-            url: `${ORIGIN}/`,
-            logo: `${ORIGIN}/solid-code-solutions-llc-logo.png`,
-            image: `${ORIGIN}/og-default.jpg`,
-            email: CONTACT.email,
-            telephone: CONTACT.phoneE164,
-            description:
-              "Custom software development for businesses: purpose-built web applications designed around each client's processes, plus custom-coded business websites.",
-            areaServed: "US",
-            knowsLanguage: ["en", "es"],
-            makesOffer: SERVICES.map((s) => ({
-              "@type": "Offer",
-              itemOffered: { "@type": "Service", name: s.title, description: s.short, url: `${ORIGIN}/services#${s.id}` },
-            })),
-          }}
-        />
-      </SEO>
+      <SEO meta={PAGE_META["/"]} schema={services()} />
       {/* What we do, what it can look like, proof, how a project runs, then who
           you would be working with, right before the invitation */}
       <HomeHero />

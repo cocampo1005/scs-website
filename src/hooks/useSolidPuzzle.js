@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { track } from "../analytics";
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 
@@ -23,7 +24,9 @@ export function useSolidPuzzle(total) {
     placedRef.current.add(id);
     setPlacedIds((prev) => [...prev, id]);
     setActiveInfoId(id);
-  }, []);
+    // The last piece completes the wall: reported once per attempt
+    if (placedRef.current.size === total) track("interactive_complete", { experience: "solid_puzzle" });
+  }, [total]);
 
   const toggleInfo = useCallback((id) => {
     if (!placedRef.current.has(id)) return;
@@ -49,18 +52,4 @@ export function useSolidPuzzle(total) {
     toggleInfo,
     reset,
   };
-}
-
-export function useMediaQuery(query) {
-  const [matches, setMatches] = useState(
-    () => typeof window !== "undefined" && window.matchMedia(query).matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const onChange = () => setMatches(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, [query]);
-  return matches;
 }

@@ -101,7 +101,7 @@ function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
           ))}
         </ul>
       </nav>
-      <LinkButton to={PRIMARY_CTA.to} className="mt-8 w-full">
+      <LinkButton to={PRIMARY_CTA.to} className="mt-8 w-full" cta="discuss_project" ctaLocation="mobile_menu">
         {PRIMARY_CTA.label}
       </LinkButton>
     </div>
@@ -143,7 +143,7 @@ export default function SiteHeader() {
                 {item.label}
               </NavLink>
             ))}
-            <LinkButton to={PRIMARY_CTA.to} size="sm" className="min-h-[42px] px-[18px]">
+            <LinkButton to={PRIMARY_CTA.to} size="sm" className="min-h-[42px] px-[18px]" cta="discuss_project" ctaLocation="header">
               {PRIMARY_CTA.label}
             </LinkButton>
           </nav>

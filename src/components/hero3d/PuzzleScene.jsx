@@ -149,6 +149,8 @@ export default function PuzzleScene({
   reducedMotion,
   onSolved,
   onReady,
+  // The visitor grabbed the logo cube (each grab; the caller reports the first)
+  onDragStart,
   // Start assembled, with no animation (a solve restored from this session)
   restored = false,
   // Hexagon bubbles drifting up after the solve
@@ -339,6 +341,7 @@ export default function PuzzleScene({
     grabOffset.current = y - getLogoY();
     phase.current = "dragging";
     setCursor("grabbing");
+    onDragStart?.();
   };
 
   const onPointerMove = (e) => {

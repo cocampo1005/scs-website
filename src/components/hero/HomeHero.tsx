@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
-import { useReducedMotion } from "framer-motion";
+import { useIsClient } from "../../hooks/useIsClient";
 import { useHomeHero } from "../../hooks/useHomeHero";
 import CubeLoader from "../CubeLoader";
 import SceneBoundary from "../SceneBoundary";
@@ -10,7 +10,7 @@ import { cn } from "../ui/cn";
 import { BlockField, type BlockFieldHandle } from "../BlockField";
 import { CircuitLayer } from "./CircuitLayer";
 import { HeroSpotlight } from "./HeroSpotlight";
-import { useMediaQuery } from "../../hooks/useSolidPuzzle";
+import { useMediaQuery, useReducedMotion } from "../../hooks/useMediaQuery";
 import { workPath } from "../../content/work";
 import posterImg from "../../assets/images/hero-puzzle-solved.webp";
 
@@ -86,6 +86,7 @@ const CAPABILITIES = ["Operations platforms", "Scheduling & booking", "Portals &
 export default function HomeHero() {
   const reducedMotion = Boolean(useReducedMotion());
   const hero = useHomeHero(reducedMotion);
+  const isClient = useIsClient();
   const { state, sceneAvailable } = hero;
   const stageRef = useRef<HTMLDivElement>(null);
   const stage = useStageGeometry(hero.containerRef, stageRef);
@@ -153,22 +154,26 @@ export default function HomeHero() {
           on its own text and buttons. */}
       {sceneAvailable && (
         <div className="absolute inset-0 z-0 select-none" aria-hidden="true">
-          <SceneBoundary fallback={null} onError={hero.handleFailure}>
-            <Suspense fallback={null}>
-              <HeroPuzzleCanvas
-                active={hero.active}
-                continuous={!reducedMotion}
-                skipped={state.placing}
-                restored={state.restored}
-                replayKey={state.replayKey}
-                reducedMotion={reducedMotion}
-                stage={stage}
-                onSolved={hero.handleSolved}
-                onReady={hero.handleReady}
-                onContextLost={hero.handleFailure}
-              />
-            </Suspense>
-          </SceneBoundary>
+          {/* The scene mounts after hydration; the prerendered page has the empty layer */}
+          {isClient && (
+            <SceneBoundary fallback={null} onError={hero.handleFailure}>
+              <Suspense fallback={null}>
+                <HeroPuzzleCanvas
+                  active={hero.active}
+                  continuous={!reducedMotion}
+                  skipped={state.placing}
+                  restored={state.restored}
+                  replayKey={state.replayKey}
+                  reducedMotion={reducedMotion}
+                  stage={stage}
+                  onSolved={hero.handleSolved}
+                  onReady={hero.handleReady}
+                  onDragStart={hero.handleDragStart}
+                  onContextLost={hero.handleFailure}
+                />
+              </Suspense>
+            </SceneBoundary>
+          )}
         </div>
       )}
 
@@ -192,10 +197,10 @@ export default function HomeHero() {
               software that fits instead of a product to work around.
             </p>
             <div className="grid grid-cols-[1.4fr_1fr] gap-2.5 sm:flex sm:gap-3.5">
-              <LinkButton to="/contact">
+              <LinkButton to="/contact" cta="discuss_project" ctaLocation="hero">
                 Discuss your project <ArrowIcon className="hidden sm:block" />
               </LinkButton>
-              <LinkButton to="/work" variant="secondary">
+              <LinkButton to="/work" variant="secondary" cta="explore_work" ctaLocation="hero">
                 <span className="sm:hidden">Our work</span>
                 <span className="hidden sm:inline">Explore our work</span>
               </LinkButton>

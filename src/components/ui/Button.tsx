@@ -44,19 +44,24 @@ type LinkButtonProps = {
   children: ReactNode;
   /** External links open in a new tab */
   external?: boolean;
+  /** Analytics: reported as a cta_click with this id (src/analytics/clicks.ts) */
+  cta?: string;
+  /** Analytics: where the CTA sits (header, hero, closing, …) */
+  ctaLocation?: string;
 };
 
-export function LinkButton({ to, variant, size, className, children, external }: LinkButtonProps) {
+export function LinkButton({ to, variant, size, className, children, external, cta, ctaLocation }: LinkButtonProps) {
   const classes = buttonClass(variant, size, className);
+  const analytics = { "data-cta": cta, "data-cta-location": ctaLocation };
   if (external || /^(https?:|mailto:|tel:)/.test(to)) {
     return (
-      <a href={to} className={classes} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+      <a href={to} className={classes} {...analytics} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
         {children}
       </a>
     );
   }
   return (
-    <Link to={to} className={classes}>
+    <Link to={to} className={classes} {...analytics}>
       {children}
     </Link>
   );

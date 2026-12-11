@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "framer-motion";
 import { RotateCcw } from "lucide-react";
 import CubeLoader from "./CubeLoader";
 import SceneBoundary from "./SceneBoundary";
 import { SolidVictoryBanner, SolidVictoryBar, SolidVictoryCard } from "./SolidVictory";
-import { hasWebGL } from "../three/webgl";
+import { useWebGL } from "../hooks/useWebGL";
 import SolidInfoPanel, { SolidInfoSheet } from "./SolidInfoPanel";
 import { LAYOUTS, SOLID_PIECES, SOLID_PIECE_BY_ID } from "../constants/solidPuzzleData";
-import { useMediaQuery, useSolidPuzzle } from "../hooks/useSolidPuzzle";
+import { useSolidPuzzle } from "../hooks/useSolidPuzzle";
+import { useMediaQuery, useReducedMotion } from "../hooks/useMediaQuery";
 
 const SolidPuzzleCanvas = lazy(() => import("./solid3d/SolidPuzzleCanvas"));
 
@@ -33,7 +33,7 @@ export default function SolidPuzzle() {
   const { attempt, seed, placedIds, activeInfoId, placedCount, solved } = puzzle;
   const activePiece = activeInfoId ? SOLID_PIECE_BY_ID[activeInfoId] : null;
 
-  const [webglSupported] = useState(hasWebGL);
+  const webglSupported = useWebGL();
   // A lost context (GPU reset, driver issue) also falls back to the text version
   const [contextLost, setContextLost] = useState(false);
   const handleContextLost = useCallback(() => setContextLost(true), []);

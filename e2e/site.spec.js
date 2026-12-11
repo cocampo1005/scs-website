@@ -1,9 +1,16 @@
 import { expect, test } from "@playwright/test";
 
 import { blockTurnstile, stubTurnstile, TURNSTILE_SCRIPT, turnstileState } from "./turnstile.js";
+import { CONSENT_KEY, presetConsent } from "./analytics.js";
+
+// A stored rejection keeps the privacy banner out of these tests (it has its
+// own spec, e2e/consent.spec.js). The "privacy" tests start with no choice.
+test.beforeEach(async ({ page }, testInfo) => {
+  if (!testInfo.titlePath.includes("privacy")) await presetConsent(page, false);
+});
 
 // Hosts that would mean advertising or analytics had come back
-const TRACKERS = /googletagmanager\.com|google-analytics\.com|doubleclick\.net|googleadservices\.com|google\.com\/pagead|googlesyndication\.com|facebook\.net|connect\.facebook\.com/;
+const TRACKERS = /googletagmanager\.com|google-analytics\.com|doubleclick\.net|googleadservices\.com|google\.com\/pagead|googlesyndication\.com|facebook\.net|connect\.facebook\.com|clarity\.ms/;
 
 /** Records every request the page makes to another origin, and keeps trackers off the network */
 function watchThirdParties(page, baseURL) {
@@ -337,39 +344,153 @@ test.describe("homepage sections", () => {
 });
 
 test.describe("routing and SEO", () => {
-  test("unknown paths render the Not Found page with noindex", async ({ page }) => {
-    await page.goto("/no-such-page");
+  test("unknown paths answer 404 with the Not Found page, noindex and no canonical", async ({ page }) => {
+    const res = await page.goto("/no-such-page");
+    // The live site's status is checked too; a soft 404 would be 200
+    expect(res?.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1, name: /doesn’t fit anywhere/ })).toBeVisible();
     await expect(page.locator('meta[name="robots"][content^="noindex"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
   });
 
-  test("served HTML has a title and social preview without running JavaScript", async ({ request }) => {
-    const html = await (await request.get("/")).text();
-    expect(html).toMatch(/<title data-static-seo>Custom Software Development \| Solid Code Solutions<\/title>/);
-    expect(html).toContain('property="og:image" content="https://solidcodesolutionsllc.com/og-default.jpg"');
-    const image = await request.get("/og-default.jpg");
+  test("each page's HTML carries its own tags and content before any JavaScript runs", async ({ request }) => {
+    const pages = [
+      ["/", /Custom Software Development in South Florida/, "og-default.jpg"],
+      ["/services", /Services/, "og-default.jpg"],
+      ["/work/meowmax", /MeowMax/, "og/work/meowmax.jpg"],
+      ["/contact", /Contact/, "og-default.jpg"],
+    ];
+    const titles = new Set();
+    for (const [path, title, image] of pages) {
+      const res = await request.get(/** @type {string} */ (path), { maxRedirects: 0 });
+      expect(res.status(), path).toBe(200);
+      const html = await res.text();
+      const pageTitle = /<title[^>]*>([^<]*)<\/title>/.exec(html)?.[1] ?? "";
+      expect(pageTitle, path).toMatch(title);
+      titles.add(pageTitle);
+      expect(html.match(/<title/g), path).toHaveLength(1);
+      expect(html, path).toContain(`<link data-prerendered="" rel="canonical" href="https://solidcodesolutionsllc.com${path === "/" ? "/" : path}"/>`);
+      expect(html, path).toContain(`property="og:image" content="https://solidcodesolutionsllc.com/${image}"`);
+      expect(html, path).toContain('<script type="application/ld+json">');
+      // The page's own heading is in the HTML, not only after the app runs
+      expect(html, path).toMatch(/<h1[^>]*>/);
+    }
+    expect(titles.size).toBe(pages.length);
+    const image = await request.get("/og/work/meowmax.jpg");
     expect(image.headers()["content-type"]).toBe("image/jpeg");
   });
 
-  test("robots.txt and sitemap.xml are real files", async ({ request }) => {
+  test("pages hydrate without errors and keep one set of head tags", async ({ page }) => {
+    /** @type {string[]} */
+    const errors = [];
+    page.on("console", (m) => {
+      if (m.type() === "error" && /hydrat|did not match|Minified React error #4(18|19|23|25)/i.test(m.text())) errors.push(m.text());
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await stubTurnstile(page);
+    for (const path of ["/", "/about", "/contact", "/work/solidbooks"]) {
+      await page.goto(path);
+      await page.waitForLoadState("load");
+      // Lazy routes hydrate once their chunk arrives; give them a moment to report
+      await page.waitForTimeout(1000);
+      await expect(page.locator("head title"), path).toHaveCount(1);
+      await expect(page.locator('head meta[name="description"]'), path).toHaveCount(1);
+      await expect(page.locator('head link[rel="canonical"]'), path).toHaveCount(1);
+      await expect(page.locator("[data-prerendered]"), path).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("navigating inside the app replaces the previous page's tags", async ({ page }) => {
+    await page.goto("/");
+    // The header's link (behind the menu on phones), followed by the router, not a page load
+    await page.locator('header a[href="/work"]').first().dispatchEvent("click");
+    await expect(page).toHaveURL(/\/work$/);
+    await expect(page).toHaveTitle("Case Studies: Custom Software & Websites | Solid Code Solutions");
+    await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", "https://solidcodesolutionsllc.com/work");
+    await expect(page.locator('head link[rel="canonical"]')).toHaveCount(1);
+    await expect(page.locator('head meta[property="og:url"]')).toHaveCount(1);
+  });
+
+  test("robots.txt and the generated sitemap are real files", async ({ request }) => {
     const robots = await request.get("/robots.txt");
     expect(await robots.text()).toContain("Sitemap: https://solidcodesolutionsllc.com/sitemap.xml");
     const sitemap = await request.get("/sitemap.xml");
-    expect(await sitemap.text()).toContain("<urlset");
+    expect(sitemap.headers()["content-type"]).toContain("xml");
+    const xml = await sitemap.text();
+    expect(xml).toContain("<urlset");
+    expect(xml).toContain("<loc>https://solidcodesolutionsllc.com/work/meowmax</loc>");
+    expect(xml).not.toContain("lastmod");
   });
 
-  test("each page renders a single title from <SEO>", async ({ page }) => {
-    await page.goto("/contact");
-    await expect(page).toHaveTitle("Contact | Solid Code Solutions");
-    await expect(page.locator("head title")).toHaveCount(1);
-    await expect(page.locator('head meta[property="og:image"]')).toHaveCount(1);
+  test("other spellings of a page redirect to its one address, keeping the path and query", async ({ request }) => {
+    for (const [from, to] of [
+      ["/work/", "/work"],
+      ["/contact/index.html", "/contact"],
+      ["/work/meowmax/?utm_source=newsletter", "/work/meowmax?utm_source=newsletter"],
+      ["/projects?case=meowmax", "/work/meowmax"],
+    ]) {
+      const res = await request.get(/** @type {string} */ (from), { maxRedirects: 0 });
+      expect(res.status(), from).toBe(301);
+      expect(res.headers().location, from).toBe(to);
+    }
+  });
+
+  test("every page in the sitemap is indexable, with its own tags, content, image and resolvable structured data", async ({ request }) => {
+    test.setTimeout(120_000);
+    const robots = await request.get("/robots.txt");
+    expect(robots.status()).toBe(200);
+    expect(robots.headers()["content-type"]).toContain("text/plain");
+    expect(await robots.text()).not.toMatch(/^Disallow:\s*\/\s*$/m);
+
+    const xml = await (await request.get("/sitemap.xml")).text();
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toHaveLength(14);
+    const titles = new Set();
+    for (const loc of locs) {
+      const path = new URL(loc).pathname;
+      expect(loc, path).toMatch(/^https:\/\/solidcodesolutionsllc\.com\//);
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status(), path).toBe(200);
+      expect(res.headers()["x-robots-tag"] ?? "", path).not.toMatch(/noindex/);
+      const html = await res.text();
+      const tag = (re) => re.exec(html)?.[1] ?? "";
+      expect(tag(/<link[^>]*rel="canonical" href="([^"]+)"/), path).toBe(loc);
+      expect(tag(/<meta[^>]*name="robots" content="([^"]+)"/), path).toMatch(/^index, follow/);
+      const title = tag(/<title[^>]*>([^<]+)<\/title>/);
+      expect(title, path).not.toBe("");
+      titles.add(title);
+      expect(tag(/<meta[^>]*name="description" content="([^"]+)"/).length, path).toBeGreaterThan(60);
+      expect(html, path).toMatch(/<h1[^>]*>/);
+      // The social image is served
+      const image = new URL(tag(/<meta[^>]*property="og:image" content="([^"]+)"/)).pathname;
+      const img = await request.get(image);
+      expect(img.status(), image).toBe(200);
+      expect(img.headers()["content-type"], image).toBe("image/jpeg");
+      // Structured data parses, and every @id it refers to is described on the page
+      const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+      expect(blocks.length, path).toBeGreaterThan(0);
+      const described = new Set();
+      const visit = (o) => {
+        if (Array.isArray(o)) return o.forEach(visit);
+        if (o && typeof o === "object") {
+          if (o["@id"] && Object.keys(o).length > 1) described.add(o["@id"]);
+          Object.values(o).forEach(visit);
+        }
+      };
+      visit(blocks);
+      const referenced = [...JSON.stringify(blocks).matchAll(/"@id":"([^"]+)"/g)].map((m) => m[1]);
+      expect(referenced.filter((id) => !described.has(id)), path).toEqual([]);
+    }
+    expect(titles.size).toBe(locs.length);
   });
 });
 
 test.describe("work and case studies", () => {
   test("old /projects links land on the new pages", async ({ page }) => {
     await page.goto("/projects?case=cat-solutions-305#featured");
-    await expect(page).toHaveURL(/\/work\/meowmax$/);
+    // The server's 301; browsers carry the old fragment over, which is harmless
+    await expect(page).toHaveURL(/\/work\/meowmax(#featured)?$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("self-service clinic booking");
     await page.goto("/projects");
     await expect(page).toHaveURL(/\/work$/);
@@ -715,21 +836,25 @@ test.describe("contact form", () => {
 });
 
 test.describe("privacy", () => {
-  test("no page loads advertising or analytics, and only the contact page reaches Cloudflare", async ({ page, baseURL }) => {
+  test("without a consent choice no page loads advertising or analytics, and only the contact page reaches Cloudflare", async ({ page, baseURL }) => {
     await stubTurnstile(page);
     const thirdParties = watchThirdParties(page, baseURL);
-    // A choice stored by the old cookie banner is cleaned up, not acted on
+    // A choice stored by the retired Google Ads banner is cleaned up, not acted on
     await page.addInitScript(() => localStorage.setItem("scs:consent", '{"version":1,"advertising":true}'));
 
     for (const path of ["/", "/services", "/work", "/work/meowmax", "/about", "/privacy", "/terms"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: /cookie|accept all|reject all/i })).toHaveCount(0);
+      // The analytics question is asked, with equal choices; nothing is assumed
+      await expect(page.getByRole("region", { name: "Privacy choices" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Accept" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Reject" })).toBeVisible();
     }
     await page.waitForTimeout(500);
     expect(thirdParties).toEqual([]);
-    expect(await page.evaluate(() => [typeof window.dataLayer, document.cookie, localStorage.getItem("scs:consent")])).toEqual(["undefined", "", null]);
+    expect(
+      await page.evaluate((key) => [typeof window.dataLayer, typeof window.clarity, document.cookie, localStorage.getItem("scs:consent"), localStorage.getItem(key)], CONSENT_KEY),
+    ).toEqual(["undefined", "undefined", "", null, null]);
 
     await page.goto("/contact");
     await expect(page.getByRole("group", { name: "Security check" }).getByText("Verified")).toBeVisible();

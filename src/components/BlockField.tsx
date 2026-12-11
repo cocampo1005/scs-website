@@ -1,16 +1,8 @@
 import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from "react";
+import { TETROMINOES } from "../motion/tetrominoes";
 
-// The seven tetrominoes, as cells: the same family of pieces as the SOLID
-// wall on the About page, snapped onto the engineering grid.
-const PIECES: readonly (readonly [number, number][])[] = [
-  [[0, 0], [1, 0], [2, 0], [3, 0]], // I
-  [[0, 0], [1, 0], [0, 1], [1, 1]], // O
-  [[0, 0], [1, 0], [2, 0], [1, 1]], // T
-  [[1, 0], [2, 0], [0, 1], [1, 1]], // S
-  [[0, 0], [1, 0], [1, 1], [2, 1]], // Z
-  [[0, 0], [0, 1], [1, 1], [2, 1]], // J
-  [[2, 0], [0, 1], [1, 1], [2, 1]], // L
-];
+// The seven tetrominoes (src/motion/tetrominoes.ts), snapped onto the engineering grid
+const PIECES = TETROMINOES.map((t) => t.cells);
 
 /** Colour roles from the theme (src/index.css), read once so the canvas uses the tokens */
 const TONES = ["--color-fuchsia-strong", "--color-violet-strong", "--color-focus"] as const;

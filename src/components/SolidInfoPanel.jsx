@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsClient } from "../hooks/useIsClient";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 
 // Letter tile for a principle; the brand mark for the logo piece (its 3D Logo
@@ -105,6 +106,8 @@ function SheetDetail({ detail }) {
 export function SolidInfoSheet({ piece, show, minimized, onMinimize, onExpand, onClose }) {
   const swipe = useRef(null);
   const visible = show && !!piece;
+  // <body> exists only in the browser; the prerendered page has no sheet
+  const isClient = useIsClient();
 
   const onPointerDown = (e) => {
     swipe.current = { y: e.clientY, id: e.pointerId };
@@ -118,6 +121,7 @@ export function SolidInfoSheet({ piece, show, minimized, onMinimize, onExpand, o
     else if (dy < -36 && minimized) onExpand();
   };
 
+  if (!isClient) return null;
   return createPortal(
     <>
       {/* Announce each newly opened piece, whatever state the sheet is in */}

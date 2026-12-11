@@ -1,46 +1,12 @@
 import { Link } from "react-router-dom";
-import JsonLd from "../components/JsonLd";
+import { PAGE_META } from "../seo/pages";
 import SEO from "../components/SEO";
 import { TERMS_LAST_UPDATED, formatLegalDate } from "../constants/legal";
 
 export default function Terms() {
   return (
     <>
-      <SEO
-        title="Terms of Service"
-        description="Terms and conditions for using the Solid Code Solutions website."
-        path="/terms"
-      >
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "WebPage",
-            name: "Terms of Service",
-            url: "https://solidcodesolutionsllc.com/terms",
-            dateModified: TERMS_LAST_UPDATED,
-          }}
-        />
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              {
-                "@type": "ListItem",
-                position: 1,
-                name: "Home",
-                item: "https://solidcodesolutionsllc.com/",
-              },
-              {
-                "@type": "ListItem",
-                position: 2,
-                name: "Terms",
-                item: "https://solidcodesolutionsllc.com/terms",
-              },
-            ],
-          }}
-        />
-      </SEO>
+      <SEO meta={PAGE_META["/terms"]} />
 
       <div className="min-h-screen">
         <section className="max-w-3xl mx-auto px-4 sm:px-6 pb-20 pt-28 lg:pt-40 text-ink-muted leading-relaxed">
