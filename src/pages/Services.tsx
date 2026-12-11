@@ -10,11 +10,12 @@ import { ArrowIcon, LinkButton } from "../components/ui/Button";
 import { Container, Eyebrow, Section, SectionHeading } from "../components/ui/Section";
 import { GridBackdrop } from "../components/ui/GridBackdrop";
 import { DeviceFrame } from "../components/work/FeaturedProject";
+import { WebsiteCard } from "../components/work/WebsiteCard";
+import { revealGroup } from "../motion/reveal";
 import { APPLICATION_TYPES, PROCESS, SERVICES, SERVICE_FAQ } from "../content/services";
 import { SOFTWARE_CASES, WEBSITE_CASES, workPath } from "../content/work";
 import { ORIGIN } from "../constants/seo";
 import { useScrollToHash } from "../hooks/useScrollToHash";
-import { cn } from "../components/ui/cn";
 
 const custom = SERVICES.find((s) => s.id === "custom")!;
 const websites = SERVICES.find((s) => s.id === "websites")!;
@@ -26,11 +27,13 @@ const SOFTWARE_BENEFITS = [
 ] as const;
 
 const WEBSITE_POINTS = [
-  "Clear structure and copy that explains what you do",
-  "Works on phones, tablets and desktops",
-  "Fast to load and ready for search engines",
-  "Contact and quote forms that reach your inbox",
-  "WordPress when you want to edit it yourself; custom React when the design asks for it",
+  "Written from scratch for your business, never assembled from a theme",
+  "Fast to load, ready for search engines, and at home on phones, tablets and desktops",
+  "Administrative portals and dashboards for the people who run the site",
+  "Customer and subscriber lists managed inside the website",
+  "Guided forms that check answers and feed your process",
+  "Live data from the systems you already rely on",
+  "Content management built around what you actually update",
 ] as const;
 
 export default function Services() {
@@ -39,7 +42,7 @@ export default function Services() {
     <>
       <SEO
         title="Custom Software & Website Development Services"
-        description="Custom software development for businesses, designed around your processes: records systems, scheduling, portals, finance tools and dashboards. Plus professional business websites."
+        description="Custom software development for businesses, designed around your processes: records systems, scheduling, portals, finance tools and dashboards. Plus custom-coded business websites with real functionality built in."
         path="/services"
       >
         <JsonLd
@@ -65,14 +68,14 @@ export default function Services() {
       <PageHeader
         eyebrow="Services"
         title="Digital solutions designed around your business."
-        lead="From custom business applications to professional websites, we build digital tools that solve real problems and support the way you work."
+        lead="From custom business applications to custom-coded websites, we build digital tools that solve real problems and support the way you work."
       >
         <nav aria-label="On this page" className="mt-8 flex flex-wrap gap-2.5">
           <a href="#custom" className="tag min-h-10 px-3 py-2 no-underline hover:border-accent/50 hover:text-white">
             Custom software
           </a>
           <a href="#websites" className="tag min-h-10 px-3 py-2 no-underline hover:border-accent/50 hover:text-white">
-            Business websites
+            Custom websites
           </a>
           <a href="#faq" className="tag min-h-10 px-3 py-2 no-underline hover:border-accent/50 hover:text-white">
             Questions
@@ -102,9 +105,9 @@ export default function Services() {
                 </LinkButton>
               </div>
             </div>
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:col-span-6 lg:gap-4">
+            <ul ref={revealGroup("drop")} className="m-0 flex list-none flex-col gap-2.5 p-0 lg:col-span-6 lg:gap-4">
               {SOFTWARE_BENEFITS.map((b, i) => (
-                <li key={b.title} className={cn("tile flex gap-4 p-5 sm:p-6", i === 0 && "tile-feature")}>
+                <li key={b.title} className="tile flex gap-4 p-5 sm:p-6">
                   <span aria-hidden="true" className="label mt-0.5 shrink-0 text-fuchsia">
                     {String(i + 1).padStart(2, "0")}
                   </span>
@@ -122,7 +125,7 @@ export default function Services() {
               <h3 className="display m-0 text-2xl sm:text-[28px]">Kinds of application we build</h3>
               <p className="m-0 text-sm text-ink-subtle">Examples, not a product menu. Most well-defined processes qualify.</p>
             </div>
-            <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+            <ul ref={revealGroup("drop")} className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
               {APPLICATION_TYPES.map((t) => (
                 <li key={t.id} className="group tile flex flex-col gap-4 p-4 sm:p-5">
                   <AppVignette kind={t.vignette} />
@@ -138,7 +141,7 @@ export default function Services() {
       </section>
 
       {/* How a project comes together: a compact version of the process */}
-      <Section aria-labelledby="project-heading" spacing="tight" className="isolate border-y border-line bg-[rgb(255_255_255/0.015)]">
+      <Section aria-labelledby="project-heading" spacing="tight" className="isolate section-band">
         <Container className="grid gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="flex flex-col gap-4 lg:col-span-4">
             <Eyebrow>How a custom project comes together</Eyebrow>
@@ -153,7 +156,7 @@ export default function Services() {
               The process in detail <ArrowIcon />
             </Link>
           </div>
-          <ol className="m-0 grid list-none gap-2.5 p-0 sm:grid-cols-2 lg:col-span-8 lg:grid-cols-5 lg:gap-3">
+          <ol ref={revealGroup("drop")} className="m-0 grid list-none gap-2.5 p-0 sm:grid-cols-2 lg:col-span-8 lg:grid-cols-5 lg:gap-3">
             {PROCESS.map((p, i) => (
               <li key={p.step} className="tile flex flex-col gap-3 p-4">
                 <span className="label text-accent">{String(i + 1).padStart(2, "0")}</span>
@@ -165,14 +168,44 @@ export default function Services() {
         </Container>
       </Section>
 
+      {/* Custom software in daily use: the primary service's proof, before the websites */}
+      <Section aria-labelledby="proof-heading" spacing="tight" className="pb-16 lg:pb-[88px]">
+        <Container className="flex flex-col gap-8">
+          <SectionHeading
+            id="proof-heading"
+            eyebrow="Custom software in daily use"
+            title="Applications built around a real process."
+            size="md"
+            action={
+              <Link to="/work" className="inline-flex min-h-11 items-center gap-2 font-semibold text-link no-underline hover:text-white">
+                All case studies <ArrowIcon />
+              </Link>
+            }
+          />
+          <Bento ref={revealGroup("drop")}>
+            {SOFTWARE_CASES.map((c) => (
+              <Tile key={c.slug} to={workPath(c.slug)} span={{ md: 2, lg: 4 }} className="flex flex-col gap-4 p-5 pb-0 sm:p-7 sm:pb-0">
+                <Eyebrow tone="subtle">{c.category}</Eyebrow>
+                <h3 className="display m-0 text-[24px] sm:text-[28px]">{c.name}</h3>
+                <p className="m-0 text-[15px] leading-relaxed text-ink-muted">{c.teaser}</p>
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-link">
+                  Read the case study <ArrowIcon />
+                </span>
+                <DeviceFrame image={c.cover} device="desktop" className="mt-auto rounded-b-none border-b-0 pt-0" />
+              </Tile>
+            ))}
+          </Bento>
+        </Container>
+      </Section>
+
       {/* Websites: the secondary service */}
       <section id="websites" aria-labelledby="websites-title" className="scroll-mt-28 py-16 lg:py-[88px]">
         <Container>
-          <Bento>
+          <Bento ref={revealGroup("drop")}>
             <Tile as="article" span={{ md: 6, lg: 7 }} className="flex flex-col gap-5 p-5 sm:p-8 lg:p-10">
               <Eyebrow tone="subtle">Secondary service · {websites.title}</Eyebrow>
               <h2 id="websites-title" className="display m-0 text-[28px] leading-[1.08] sm:text-[36px]">
-                A website that represents your business at its best.
+                A website that can do real work for your business.
               </h2>
               <p className="m-0 max-w-[560px] text-base leading-relaxed text-ink-muted">{websites.description}</p>
               <ul className="m-0 flex flex-col gap-2 p-0 pl-5 text-[15px] leading-relaxed text-ink-soft">
@@ -189,17 +222,7 @@ export default function Services() {
             </Tile>
             <div className="col-span-2 flex flex-col gap-2.5 md:col-span-6 md:gap-4 lg:col-span-5">
               {WEBSITE_CASES.map((c) => (
-                <Tile key={c.slug} to={workPath(c.slug)} className="grid gap-4 p-4 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center sm:p-5">
-                  <img src={c.cover.src} alt="" loading="lazy" className="screenshot aspect-[16/10] object-cover object-top" />
-                  <div className="flex flex-col gap-1.5">
-                    <Eyebrow tone="subtle">{c.category}</Eyebrow>
-                    <h3 className="display m-0 text-lg">{c.name}</h3>
-                    <p className="m-0 text-sm text-ink-muted">{c.teaser}</p>
-                    <span className="inline-flex items-center gap-1.5 pt-1 text-[13px] font-semibold text-link">
-                      Case study <ArrowIcon className="size-3.5" />
-                    </span>
-                  </div>
-                </Tile>
+                <WebsiteCard key={c.slug} study={c} compact />
               ))}
               <Link to="/work#websites" className="inline-flex min-h-11 items-center gap-2 self-start px-1 text-sm font-semibold text-link no-underline hover:text-white">
                 All website work <ArrowIcon />
@@ -208,36 +231,6 @@ export default function Services() {
           </Bento>
         </Container>
       </section>
-
-      {/* Relevant work */}
-      <Section aria-labelledby="proof-heading" spacing="tight" className="pb-16 lg:pb-[88px]">
-        <Container className="flex flex-col gap-8">
-          <SectionHeading
-            id="proof-heading"
-            eyebrow="Custom software in daily use"
-            title="Two applications built around a real process."
-            size="md"
-            action={
-              <Link to="/work" className="inline-flex min-h-11 items-center gap-2 font-semibold text-link no-underline hover:text-white">
-                All case studies <ArrowIcon />
-              </Link>
-            }
-          />
-          <Bento>
-            {SOFTWARE_CASES.map((c) => (
-              <Tile key={c.slug} to={workPath(c.slug)} variant="feature" span={{ md: 6, lg: 6 }} className="flex flex-col gap-4 p-5 pb-0 sm:p-7 sm:pb-0">
-                <Eyebrow tone="subtle">{c.category}</Eyebrow>
-                <h3 className="display m-0 text-[24px] sm:text-[28px]">{c.name}</h3>
-                <p className="m-0 text-[15px] leading-relaxed text-ink-muted">{c.teaser}</p>
-                <span className="inline-flex items-center gap-2 text-sm font-semibold text-link">
-                  Read the case study <ArrowIcon />
-                </span>
-                <DeviceFrame image={c.cover} device="desktop" className="mt-auto rounded-b-none border-b-0 pt-0" />
-              </Tile>
-            ))}
-          </Bento>
-        </Container>
-      </Section>
 
       <Section id="faq" aria-labelledby="faq-heading" spacing="none" className="scroll-mt-28 pb-16 lg:pb-[88px]">
         <Container className="grid gap-8 lg:grid-cols-12 lg:gap-12">

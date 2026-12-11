@@ -62,8 +62,8 @@ The site presents two services. Custom software development is the core of the b
 - **A playable hero.** The homepage opens with a 3D cube puzzle built in React Three Fiber. When it's solved, a circuit animation runs across the grid, and a spotlight follows the pointer. The 3D canvas pauses off-screen, and the page falls back to a static image when WebGL isn't available.
 - **Optimised 3D assets.** Models are compressed with meshopt through glTF Transform. A custom script keeps full-precision vertex positions so the geometry stays exact.
 - **Accessibility built in.** The site has keyboard-operable puzzles, focus management in dialogs and a full reduced-motion mode. axe checks every page in the end-to-end suite. The last Lighthouse audit scored 100 for accessibility, best practices and SEO.
-- **Privacy by default.** A cookie banner offers Accept, Reject and Customize as equal choices, and it respects Global Privacy Control. Google Ads measurement uses Consent Mode v2 in basic mode. The tag isn't loaded at all until a visitor accepts.
-- **A secure contact form.** A small PHP endpoint sends mail over SMTP with PHPMailer. It applies honeypot and timing checks, rate limiting, origin checks and server-side validation that mirrors the client. Credentials stay outside the web root and never enter the repository.
+- **Privacy by default.** No analytics, no advertising tags and no cookies of the site's own, so there is no cookie banner to dismiss. Fonts are self-hosted. The only third-party script is the Cloudflare security check, and only the contact page loads it.
+- **A secure contact form.** A small PHP endpoint sends mail over SMTP with PHPMailer. Every message must pass a Cloudflare Turnstile check that the server verifies, plus honeypot and timing checks, rate limiting, origin checks and server-side validation that mirrors the client. A deterministic, weighted scoring module labels unsolicited sales pitches without discarding anything, and inquiries arrive as a branded HTML email with a plain-text alternative. Credentials stay outside the web root and never enter the repository.
 - **SEO handled per page.** Every page has its own title, description, canonical URL, Open Graph tags and JSON-LD structured data. A test keeps the sitemap, `robots.txt` and server rewrites in sync with the app's routes.
 
 ## Tech stack
@@ -101,7 +101,8 @@ Open the address Vite prints, usually http://localhost:5173.
 | `npm run lint` / `npm run typecheck` | Runs ESLint and the TypeScript compiler                                                   |
 | `npm test`                           | Runs the unit and component tests                                                         |
 | `npm run test:php`                   | Runs the PHP tests for the contact endpoint                                               |
-| `npm run e2e`                        | Runs the Playwright suite against the production build, including the accessibility audit |
+| `npm run e2e`                        | Runs the Playwright suite against a production build, including the accessibility audit   |
+| `npm run email:preview`              | Renders the notification emails from mock submissions for review; sends nothing           |
 | `npm run check`                      | Runs everything above in sequence                                                         |
 | `npm run lighthouse`                 | Audits the build on desktop and mobile against score budgets                              |
 | `npm run models:optimize`            | Re-compresses the 3D models from their source files                                       |
@@ -119,9 +120,8 @@ src/
     solid3d/        The 3D scene for the About page SOLID puzzle (its panels sit in components/)
     work/           Featured projects and the case-study product walkthrough
   content/          Typed site content: services, case studies, screenshots, contact details
-  consent/          Cookie consent, Consent Mode and Global Privacy Control handling
   hooks/, utils/    Shared hooks, contact form validation and the API client
-server/             The PHP contact endpoint, with its own PHPUnit tests
+server/             The PHP contact endpoint: validation, Turnstile, spam scoring, email templates, PHPUnit tests
 public/             Static files: 3D models, fonts, robots.txt, sitemap, server rewrites
 e2e/                Playwright end-to-end and accessibility tests
 scripts/            Model optimisation, Lighthouse, release checks and packaging
@@ -133,7 +133,7 @@ docs/               Design decisions, deployment and privacy notes
 - [Design review](docs/design-review.md) covers the visual direction and the decisions behind it.
 - [Deployment](docs/deployment.md) covers the release process and the post-release checklist.
 - [Contact endpoint](docs/contact-smtp-plan.md) covers the mail endpoint's design and response formats.
-- [Privacy and consent](docs/privacy-consent.md) covers the cookie audit and how consent is applied.
+- [Contact form security](docs/contact-security.md) covers Turnstile, solicitation scoring, the notification email and the settings they need.
 
 ## Work with us
 

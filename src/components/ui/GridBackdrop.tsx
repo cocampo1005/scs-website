@@ -29,7 +29,8 @@ export function GridBackdrop({
 }) {
   return (
     <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0 -z-10", className)}>
-      {glow !== "none" && <div className={cn("absolute inset-0", GLOWS[glow])} />}
+      {/* The light fades out before the section's bottom edge, so it never ends in a line */}
+      {glow !== "none" && <div className={cn("absolute inset-0 [mask-image:linear-gradient(180deg,#000_55%,transparent)]", GLOWS[glow])} />}
       <div className={cn("grid-motif absolute inset-0", MASKS[mask])} />
     </div>
   );

@@ -17,6 +17,9 @@ final class ContactSubmission
         public readonly string $phoneDigits = '',
         public readonly string $phoneDialCode = '',
         public readonly string $phoneDisplay = '',
+        public readonly string $company = '',
+        public readonly string $service = '',
+        public readonly bool $confirmed = false,
     ) {
     }
 
@@ -36,6 +39,10 @@ final class ContactSubmission
             phoneDigits: self::digits($phone['digits'] ?? ''),
             phoneDialCode: self::digits($phone['dialCode'] ?? ''),
             phoneDisplay: trim(self::string($phone['display'] ?? '')),
+            company: trim(self::string($input['company'] ?? '')),
+            service: trim(self::string($input['service'] ?? '')),
+            // Only a real JSON true counts; "true", 1 and "on" do not
+            confirmed: ($input['confirm'] ?? null) === true,
         );
     }
 
@@ -43,6 +50,13 @@ final class ContactSubmission
     public function hasPhone(): bool
     {
         return $this->phoneDigits !== '' && $this->phoneDigits !== $this->phoneDialCode;
+    }
+
+    /** The number as typed, limited to characters a formatted number can contain */
+    public function phoneLabel(): string
+    {
+        $display = substr((string) preg_replace('/[^0-9+()\-. ]/', '', $this->phoneDisplay), 0, 32);
+        return $display !== '' ? $display : '+' . $this->phoneDigits;
     }
 
     private static function string(mixed $value): string

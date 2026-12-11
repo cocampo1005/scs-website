@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/motion.css" layer(components);
 
 /* SCS 2.0 "Precision × Cinematic" design tokens (docs/design-review.md).
    Components use these roles, never raw hex values. The 3D scenes keep their
@@ -49,8 +50,11 @@
   --radius-tile: 20px;
   --radius-device: 28px;
 
+  /* Motion (src/styles/motion.css holds durations, stagger and travel) */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-signal: cubic-bezier(0.35, 0.1, 0.25, 1);
+  /* A small overshoot: a part clicking into place */
+  --ease-snap: cubic-bezier(0.3, 1.45, 0.5, 1);
 
   --animate-panel-in: panel-in 300ms var(--ease-out) both;
   --animate-reveal: reveal 500ms var(--ease-out) both;
@@ -132,6 +136,16 @@
 
   a {
     color: inherit;
+  }
+
+  /* Tailwind v4 leaves buttons on the default arrow; every enabled control
+     gets the pointer. Utilities (and the 3D scenes' grab cursors) still win. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"]):not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
   }
 
   :focus-visible {
@@ -231,6 +245,18 @@
   .tile-feature.tile-interactive:hover,
   .tile-feature.tile-interactive:focus-within {
     border-color: rgb(232 121 249 / 0.55);
+  }
+
+  /* A section set slightly apart from the page: a faint lift that fades in
+     and out over its top and bottom, so neither edge reads as a line */
+  .section-band {
+    background: linear-gradient(
+      180deg,
+      transparent,
+      rgb(255 255 255 / 0.022) 22%,
+      rgb(255 255 255 / 0.022) 78%,
+      transparent
+    );
   }
 
   /* Open strip: secondary content */

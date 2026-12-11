@@ -1,14 +1,12 @@
-import type { CaseStudy, OtherProject } from "./types";
+import type { CaseStudy } from "./types";
+import { WEBSITE_STUDIES } from "./websites";
 import {
-  bioCoatingsScreenshots,
-  blastItOffScreenshots,
-  lmsycScreenshots,
   mmDesktopScreenshots,
   mmMobileScreenshots,
+  sbDesktopScreenshots,
+  sbMobileScreenshots,
   sccScreenshots,
 } from "./screenshots";
-import iconGroupCover from "../assets/images/icon-group-website-cover.webp";
-import aaPlaygroundsCover from "../assets/images/aaplaygrounds-website-cover.webp";
 
 // Pick a screenshot by index; the arrays are fixed content, so a miss is a bug
 function shot<T>(list: readonly T[], i: number): T {
@@ -35,7 +33,7 @@ const streetCatClinic: CaseStudy = {
     { label: "Client", value: "Street Cat Clinic" },
     { label: "Type", value: "Records management platform" },
     { label: "Users", value: "Clinic staff · administrators" },
-    { label: "Built with", value: "React · Firebase · PDF engine" },
+    { label: "Works on", value: "Desktop, at the clinic" },
   ],
   cover: {
     ...shot(sccScreenshots, 9),
@@ -53,7 +51,7 @@ const streetCatClinic: CaseStudy = {
   },
   approach: {
     title: "Start from the forms the clinic already used.",
-    text: "We mapped the clinic's patient sheet and the state TIP form first, then designed the data model so one record entry could feed both. The desktop-first layout mirrors the paper the staff already knew, so dense tables and long forms stayed familiar.",
+    text: "We started with the paperwork the clinic already used: its patient sheet and the state's TIP form. The system is organized so that entering a patient once fills in both, and the screens follow the layout of the paper sheets, so staff recognized them from the first day.",
   },
   built: {
     title: "One system shaped around the clinic's rules.",
@@ -77,12 +75,16 @@ const streetCatClinic: CaseStudy = {
   ],
   notes: [
     {
-      label: "How it's built",
-      text: "React and Firebase, with admin and staff roles and a structured data model for records, forms and users. A custom PDF engine fills the state TIP form from each record.",
+      label: "Forms without retyping",
+      text: "The state TIP form is produced from each record as a ready-to-file PDF, one at a time or a whole month at once.",
     },
     {
-      label: "Why desktop-first",
-      text: "It mirrors the clinic's patient sheets, so dense tables and long forms stay familiar to staff.",
+      label: "Who sees what",
+      text: "Staff and administrators sign in with their own accounts, and each sees only the tools their role needs.",
+    },
+    {
+      label: "Why it's built for the desktop",
+      text: "Staff enter records at the clinic's computers, and the screens mirror their paper sheets, so long forms and tables feel familiar.",
     },
   ],
   outcomes: [
@@ -139,7 +141,7 @@ const meowMax: CaseStudy = {
     { label: "Client", value: "Cat Solutions 305" },
     { label: "Type", value: "Scheduling platform" },
     { label: "Users", value: "Trappers · clinic staff · admins" },
-    { label: "Built with", value: "React · Firebase · English & Spanish" },
+    { label: "Works on", value: "Phones and desktop · English & Spanish" },
   ],
   cover: {
     ...shot(mmDesktopScreenshots, 0),
@@ -156,7 +158,7 @@ const meowMax: CaseStudy = {
   },
   approach: {
     title: "Design for the phone in the field and the desk at the clinic.",
-    text: "Trappers book from the field, so booking, release and history were designed for a phone first. Admin tools, capacity and account management got the desktop. Both read the same live data, so a booked slot disappears from every other screen at once.",
+    text: "Trappers book from the field, so booking, cancelling and checking their history were designed for a phone first, while the staff tools were designed for the desktop. Everyone sees the same live schedule, so a slot taken on one phone disappears from every other screen immediately.",
   },
   built: {
     title: "Booking that enforces the clinic's capacity.",
@@ -180,12 +182,16 @@ const meowMax: CaseStudy = {
   ],
   notes: [
     {
-      label: "How it's built",
-      text: "React and Firebase with real-time updates, so a booked slot leaves every other screen at once. Authentication separates trapper and admin access.",
+      label: "Always up to date",
+      text: "A booking shows up for everyone at once, so two trappers can never take the same slot.",
     },
     {
-      label: "Why mobile-first",
-      text: "Trappers book from the field. Booking, release and history are designed for a phone; the admin tools get the desktop.",
+      label: "Two kinds of account",
+      text: "Trappers and clinic staff sign in separately, and each sees only what their role needs.",
+    },
+    {
+      label: "Why phones first",
+      text: "Trappers book from the field, so the booking screens are designed for a phone and the staff tools for a desktop.",
     },
   ],
   outcomes: [
@@ -219,185 +225,139 @@ const meowMax: CaseStudy = {
   },
 };
 
-const letMeStyleYourCareer: CaseStudy = {
-  slug: "let-me-style-your-career",
-  legacyKeys: ["let-me-style-your-career"],
-  kind: "website",
-  name: "Let Me Style Your Career",
-  client: "Let Me Style Your Career",
-  category: "Website · funnel · CRM",
-  title: "A website, funnels and CRM for a coaching brand, built from zero.",
+// Our own system, not client work: it follows the two client projects wherever
+// software is listed. Claims here are limited to what is in production use;
+// see the showcase repository's status table before adding to them.
+const solidBooks: CaseStudy = {
+  slug: "solidbooks",
+  legacyKeys: [],
+  kind: "software",
+  name: "SolidBooks",
+  client: "Solid Code Solutions",
+  clientNote: "our own business",
+  category: "Custom financial management platform",
+  title: "From a patchwork of accounting tools to one system for invoicing, payments and the books.",
   summary:
-    "Let Me Style Your Career started as a personal brand with no website, booking system or funnel. We built the whole digital foundation: a site that captures leads, nurtures them and turns them into paid sessions.",
-  headline: "A WordPress website with lead magnets, booking flows and CRM tagging, built from nothing for a coaching brand.",
-  teaser: "Lead magnets, booking flows and CRM tagging.",
+    "We ran our own finances the way many service businesses do: one tool for invoices, another for card payments, bank websites for deposits, and accounting software where every transaction was matched by hand. So we built SolidBooks, the internal platform that replaced that software and now runs our invoicing, payments, banking and bookkeeping.",
+  headline:
+    "The internal platform we built to replace our off-the-shelf accounting software: estimates and invoices, online customer payments, bank accounts that are matched to the books every day, and full financial reports.",
+  teaser: "Invoicing, customer payments, banking and the books in one application.",
   meta: [
-    { label: "Client", value: "Let Me Style Your Career" },
-    { label: "Type", value: "Website, funnels and CRM" },
-    { label: "Users", value: "Prospective coaching clients" },
-    { label: "Built with", value: "WordPress · Elementor · SuperProfile" },
+    { label: "Client", value: "Solid Code Solutions (internal)" },
+    { label: "Type", value: "Financial management platform" },
+    { label: "Users", value: "The business owner · customers paying invoices" },
+    { label: "Works on", value: "Desktop · phone for customers" },
   ],
   cover: {
-    ...shot(lmsycScreenshots, 0),
+    ...shot(sbDesktopScreenshots, 0),
     device: "desktop",
-    caption: "The 1:1 booking flow, from intent to a paid session.",
+    caption:
+      "The dashboard. What is owed and overdue, and every bank account compared with the books. Shown with a fictional company and fictional data.",
   },
   problem: {
-    title: "A brand with no place to send people.",
+    title: "The money ran through four tools that didn't talk to each other.",
     points: [
-      "No website or central digital presence.",
-      "No way to capture leads for the free guide or the masterclass.",
-      "No booking flow or payment path for 1:1 sessions.",
-      "Follow-ups and scheduling were handled by hand.",
+      "Invoicing, card payments, banking and bookkeeping lived in separate tools, and every hand-off was manual.",
+      "Each bank deposit, payout and transfer had to be matched to an invoice or an entry by hand.",
+      "Monthly retainers had to be remembered, billed and chased.",
+      "A reliable picture of cash, receivables and profit took hours, and the books still had to be exactly right.",
     ],
   },
   approach: {
-    title: "Build the whole path, not just a homepage.",
-    text: "Each visitor arrives with a different intent: a free guide, a masterclass or a paid session. The site was planned around those paths first, so every page leads somewhere useful and every signup is recorded with the reason it happened.",
+    title: "Get the numbers right first, then make the daily work easy.",
+    text: "Books feed taxes and business decisions, so we started with the rules that keep them right: every entry has to balance, amounts are exact to the cent, and past records can't be quietly changed. A correction is added as its own entry, so the history always explains itself. With those rules built in, we added the everyday work in the order the business needed it: invoices and payments first, then the bank connection, then recurring billing and reports.",
   },
   built: {
-    title: "A complete funnel, from first visit to booked session.",
+    title: "One application, from the first estimate to books that match the bank.",
     points: [
-      "A brand-aligned WordPress website as the foundation.",
-      "Lead magnets, a masterclass waitlist and premium 1:1 booking flows.",
-      "SuperProfile scheduling, payments and automatic confirmations.",
-      "CRM tags for each intent, with automated follow-up sequences.",
+      "Estimates that can be billed in milestones, and invoices sent by email with a PDF and a link to pay.",
+      "A private, phone-friendly payment page for each invoice: bank transfer details or card.",
+      "Recurring invoices on a schedule, with a preview of exactly what the customer will receive.",
+      "A daily connection to the business's bank accounts that suggests what each transaction matches.",
+      "Accounting reports, including Profit and Loss, the Balance Sheet and who owes what.",
     ],
   },
   highlights: [
-    { title: "Lead capture", text: "A free guide and a masterclass waitlist, each with its own signup path." },
-    { title: "Paid booking", text: "1:1 sessions are scheduled and paid for online, with automatic confirmations." },
-    { title: "CRM tagging", text: "Every signup is tagged by intent so follow-ups reach the right people." },
+    { title: "Invoices and estimates", text: "Estimates become invoices by milestone, with a running view of what has been invoiced and collected." },
+    { title: "Customer payment page", text: "Each invoice has a private page where the customer pays by bank transfer or card, on any device." },
+    { title: "Bank matching", text: "Bank transactions arrive every day and are matched to the invoices and expenses already recorded; nothing is added until it is confirmed." },
+    { title: "Books that balance", text: "Every entry balances and nothing is lost or overwritten, so up-to-date reports are ready any day of the month." },
   ],
-  benefit: "Visitors can download, join or book without any back-and-forth, and the follow-up happens on its own.",
+  benefit: "An invoice, its payment, the bank deposit and the bookkeeping entry are now one connected record instead of four things to keep in step.",
   keyScreens: [
-    { label: "Lead capture", title: "Free career guide funnel", image: shot(lmsycScreenshots, 2), device: "desktop" },
-    { label: "Conversion", title: "First-booking offer", image: shot(lmsycScreenshots, 4), device: "desktop" },
+    { label: "Customers", title: "Pay an invoice from a phone", image: shot(sbMobileScreenshots, 0), device: "mobile" },
+    { label: "Banking", title: "Suggested matches, with the reasons", image: shot(sbDesktopScreenshots, 9), device: "desktop" },
   ],
   notes: [
     {
-      label: "How it's built",
-      text: "WordPress and Elementor for the site, Fluent Forms Pro for capture, SuperProfile for scheduling and payments, and CRM tags that record each visitor's intent.",
+      label: "Payments handled safely",
+      text: "Card payments are processed by Stripe, an established payment provider, so card numbers never touch our systems. Bank activity arrives through a secure, read-only bank connection.",
+    },
+    {
+      label: "Built to stay right",
+      text: "The system itself refuses an entry that doesn't balance or a change to records already closed, so mistakes can't slip into the books unnoticed.",
+    },
+    {
+      label: "Careful updates",
+      text: "Every change is checked automatically before it goes live, and any update can be undone in one step if something looks wrong.",
     },
   ],
   outcomes: [
-    "Visitors can download the guide, join the masterclass waitlist or book a paid session without manual back-and-forth.",
-    "Every signup is tagged in the CRM by intent, so follow-ups go to the right people.",
-    "Confirmations and nurture emails are sent automatically.",
+    "Replaced our previous accounting software, with all earlier records brought over and checked against the bank.",
+    "In daily use for invoicing, payments and bookkeeping since November 2026.",
+    "Bank accounts sync daily and are compared with the books, with each difference explained.",
+    "Customers pay from a private page, and each payment lands on the right invoice.",
   ],
-  tech: ["WordPress", "Elementor", "Fluent Forms Pro", "SuperProfile", "CRM tagging", "Email sequences"],
-  links: [{ label: "Visit Let Me Style Your Career", url: "https://letmestyleyourcareer.com" }],
+  tech: ["React", "Node.js", "PostgreSQL", "Stripe", "Plaid", "Google Cloud"],
+  links: [{ label: "Technical overview on GitHub", url: "https://github.com/solidcodesolutionsllc/solidbooks-showcase" }],
   tour: [
     {
-      title: "The site and its funnels",
-      intro: "The pages a prospective client moves through, from the first lead magnet to a paid booking.",
+      title: "Sales and billing",
+      intro: "Where the money starts: estimates billed in milestones, invoices with their full history, and a list that shows what is unsent, sent and overdue.",
       device: "desktop",
-      images: lmsycScreenshots,
+      images: shots(sbDesktopScreenshots, [1, 2, 3, 4]),
+    },
+    {
+      title: "Getting paid",
+      intro: "What a customer sees: a private page for each invoice with the amount due and the ways to pay, designed for a phone as much as a desk.",
+      device: "desktop",
+      images: shots(sbDesktopScreenshots, [8, 7]),
+    },
+    {
+      title: "On a phone",
+      intro: "The payment page and the dashboard on a small screen.",
+      device: "mobile",
+      images: sbMobileScreenshots,
+    },
+    {
+      title: "Recurring billing",
+      intro: "Retainers and hosting plans are set up once as a schedule, and the email, page and PDF can be read before anything is sent.",
+      device: "desktop",
+      images: shots(sbDesktopScreenshots, [5, 6]),
+    },
+    {
+      title: "Banking and the books",
+      intro: "The bank and the books side by side: a dashboard that explains every difference, suggested matches for bank transactions, and reports drawn from the same entries.",
+      device: "desktop",
+      images: shots(sbDesktopScreenshots, [0, 9, 10, 11]),
     },
   ],
   cta: {
-    title: "Need a site that books clients for you?",
-    text: "Tell us what you offer and how people sign up today. We'll map the path with you.",
+    title: "Juggling tools that don't talk to each other?",
+    text: "Tell us where information gets re-typed or matched by hand. We'll suggest a practical first version.",
   },
   seo: {
-    title: "Let Me Style Your Career: website and funnel case study",
+    title: "SolidBooks: custom financial management platform case study",
     description:
-      "A WordPress website, lead funnels, booking and CRM tagging built from scratch for the coaching brand Let Me Style Your Career.",
+      "How Solid Code Solutions built SolidBooks, its own platform for invoicing, customer payments, bank reconciliation and double-entry accounting, to replace off-the-shelf accounting software.",
   },
 };
 
-const bioCoatings: CaseStudy = {
-  slug: "bio-coatings-blast-it-off",
-  legacyKeys: ["bio-coatings-blast-it-off"],
-  kind: "website",
-  name: "Bio-Coatings & Blast-It-Off",
-  client: "Bio-Coatings · Blast-It-Off",
-  category: "Two linked websites",
-  title: "Two sister brands, two websites that send visitors to each other.",
-  summary:
-    "Bio-Coatings had lost access to its website. We rebuilt it with modern SEO structure, then designed a logo and a matching site for Blast-It-Off, the sandblasting company it works with, so the two reinforce each other.",
-  headline: "A rebuilt website for Bio-Coatings and a new brand and site for its sister company, linked so each sends customers to the other.",
-  teaser: "A rebuilt site and a matching sister brand.",
-  meta: [
-    { label: "Clients", value: "Bio-Coatings · Blast-It-Off" },
-    { label: "Type", value: "Two linked websites" },
-    { label: "Scope", value: "Rebuild · logo · new site" },
-    { label: "Built with", value: "WordPress · Elementor · SEO" },
-  ],
-  cover: {
-    ...shot(bioCoatingsScreenshots, 0),
-    device: "desktop",
-    caption: "The rebuilt Bio-Coatings homepage.",
-  },
-  problem: {
-    title: "A website the company couldn't update.",
-    points: [
-      "Bio-Coatings had lost access to its original site and content.",
-      "The two sister companies had no shared branding or links between them.",
-      "There were no lead-generation tools, and the Google Business listings were out of date.",
-    ],
-  },
-  approach: {
-    title: "Rebuild what worked, then give the sister company a match.",
-    text: "Bio-Coatings kept the structure its customers knew, rebuilt on a platform the company controls. Blast-It-Off then got a logo and a site in the same family, with cross-links so a visitor to either business finds the other.",
-  },
-  built: {
-    title: "Two distinct sites with one shared presence.",
-    points: [
-      "Bio-Coatings rebuilt from scratch, keeping its familiar structure with a modern design and SEO.",
-      "A logo and full website for Blast-It-Off that complement Bio-Coatings.",
-      "Cross-links that send visitors between the two services.",
-      "Quote forms on both sites and refreshed Google Business profiles.",
-    ],
-  },
-  highlights: [
-    { title: "A site the company controls", text: "Bio-Coatings can update its own website again." },
-    { title: "A matching new brand", text: "Blast-It-Off launched with a logo and a site in the same family." },
-    { title: "Quote forms on both sites", text: "Inquiries from either business arrive through the site." },
-  ],
-  benefit: "Two related businesses now share one presence, and each sends customers to the other.",
-  keyScreens: [
-    { label: "Bio-Coatings", title: "Services with a quote call to action", image: shot(bioCoatingsScreenshots, 1), device: "desktop" },
-    { label: "Blast-It-Off", title: "A new brand, built to match", image: shot(blastItOffScreenshots, 0), device: "desktop" },
-  ],
-  notes: [],
-  outcomes: [
-    "Bio-Coatings regained a website it can update, rebuilt with modern SEO structure.",
-    "Blast-It-Off launched with a logo and site that match its sister company.",
-    "The two sites refer visitors to each other and route inquiries through quote forms.",
-  ],
-  tech: ["WordPress", "Elementor", "Logo design", "SEO", "Google Business", "Cross-site linking"],
-  links: [
-    { label: "Visit Bio-Coatings", url: "https://bio-coatings.com" },
-    { label: "Visit Blast-It-Off", url: "https://blast-it-off.com" },
-  ],
-  tour: [
-    {
-      title: "Bio-Coatings",
-      intro: "The rebuilt powder-coating site: services, industries, finishes and a quote form.",
-      device: "desktop",
-      images: bioCoatingsScreenshots,
-    },
-    {
-      title: "Blast-It-Off",
-      intro: "The new sandblasting brand, built to match its sister company and link back to it.",
-      device: "desktop",
-      images: blastItOffScreenshots,
-    },
-  ],
-  cta: {
-    title: "Lost access to your website, or never had one that works?",
-    text: "Tell us about your business and what the site should do. We'll suggest a practical plan.",
-  },
-  seo: {
-    title: "Bio-Coatings & Blast-It-Off: website case study",
-    description:
-      "A rebuilt website for Bio-Coatings and a new brand and website for its sister company Blast-It-Off, linked to send customers to each other.",
-  },
-};
+/** Software first (client work, then our own SolidBooks), then websites (docs/design-review.md, decision 8) */
+export const CASE_STUDIES: readonly CaseStudy[] = [streetCatClinic, meowMax, solidBooks, ...WEBSITE_STUDIES];
 
-/** Software first, then websites (docs/design-review.md, decision 8) */
-export const CASE_STUDIES: readonly CaseStudy[] = [streetCatClinic, meowMax, letMeStyleYourCareer, bioCoatings];
+/** Case studies that were taken down; their old addresses lead to the work page (also in public/.htaccess) */
+export const RETIRED_SLUGS: readonly string[] = ["let-me-style-your-career", "bio-coatings-blast-it-off"];
 
 export const SOFTWARE_CASES = CASE_STUDIES.filter((c) => c.kind === "software");
 export const WEBSITE_CASES = CASE_STUDIES.filter((c) => c.kind === "website");
@@ -418,20 +378,3 @@ export function nextCaseStudy(slug: string): CaseStudy {
 }
 
 export const workPath = (slug: string) => `/work/${slug}`;
-
-export const OTHER_PROJECTS: readonly OtherProject[] = [
-  {
-    name: "Icon Group",
-    role: "WordPress rebuild",
-    summary: "A redesign and rebuild that showcases the firm's engineering services and certifications.",
-    image: { src: iconGroupCover, alt: "Icon Group Engineers & Contractors website" },
-    url: "https://icongroupusa.com/",
-  },
-  {
-    name: "A & A Recreations",
-    role: "WordPress website",
-    summary: "Refreshed branding, service pages and project visuals for an outdoor recreation company.",
-    image: { src: aaPlaygroundsCover, alt: "A & A Playgrounds website" },
-    url: "https://aaplaygrounds.com/",
-  },
-];

@@ -4,27 +4,43 @@ import { buildStartSimilarLink } from "../../utils/similarProjectLinks";
 import { ArrowIcon, LinkButton } from "../ui/Button";
 import { Eyebrow } from "../ui/Section";
 import { cn } from "../ui/cn";
+import { reveal as revealRef, type RevealVariant } from "../../motion/reveal";
 
 /** A screenshot in a light device frame: browser chrome for desktop, a phone for mobile */
-export function DeviceFrame({ image, device, className, priority }: { image: Screenshot; device: Device; className?: string; priority?: boolean }) {
+export function DeviceFrame({
+  image,
+  device,
+  className,
+  priority,
+  reveal,
+}: {
+  image: Screenshot;
+  device: Device;
+  className?: string;
+  priority?: boolean;
+  /** Reveal the frame as it scrolls into view (never for the first screen a page paints) */
+  reveal?: RevealVariant;
+}) {
+  const ref = reveal ? revealRef(reveal) : undefined;
   // The frames reserve the screenshots' aspect ratio (phones ≈ 0.46, desktop
-  // ≈ 16:9) so lazy images never shift the layout; object-contain keeps every
-  // pixel, with the frame colour filling any hairline difference.
+  // ≈ 1.81) so lazy images never shift the layout. Phones keep every pixel;
+  // desktop shots fill the width and crop from the bottom, so a taller capture
+  // (SolidBooks is 16:10) is never letterboxed. The lightbox shows it whole.
   if (device === "mobile") {
     return (
-      <div className={cn("mx-auto w-[58%] max-w-[230px] overflow-hidden rounded-[26px] border-[6px] border-[#1f1830] bg-[#1f1830] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.8)]", className)}>
+      <div ref={ref} className={cn("mx-auto w-[58%] max-w-[230px] overflow-hidden rounded-[26px] border-[6px] border-[#1f1830] bg-[#1f1830] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.8)]", className)}>
         <img src={image.src} alt={image.alt} loading={priority ? "eager" : "lazy"} className="block aspect-[0.46] w-full rounded-[20px] object-contain object-top" />
       </div>
     );
   }
   return (
-    <div className={cn("overflow-hidden rounded-[12px] border border-[rgb(255_255_255/0.1)] bg-[#17122a] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.8)]", className)}>
+    <div ref={ref} className={cn("overflow-hidden rounded-[12px] border border-[rgb(255_255_255/0.1)] bg-[#17122a] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.8)]", className)}>
       <div aria-hidden="true" className="flex h-6 items-center gap-1.5 border-b border-[rgb(255_255_255/0.06)] bg-[rgb(255_255_255/0.03)] px-3">
         <span className="size-2 rounded-full bg-[rgb(196_181_253/0.25)]" />
         <span className="size-2 rounded-full bg-[rgb(196_181_253/0.25)]" />
         <span className="size-2 rounded-full bg-[rgb(196_181_253/0.25)]" />
       </div>
-      <img src={image.src} alt={image.alt} loading={priority ? "eager" : "lazy"} className="block aspect-[1.81] w-full object-contain object-top" />
+      <img src={image.src} alt={image.alt} loading={priority ? "eager" : "lazy"} className="block aspect-[1.81] w-full object-cover object-top" />
     </div>
   );
 }
@@ -46,8 +62,9 @@ export function FeaturedProject({ study, index, reverse = false }: { study: Case
         reverse && "lg:[&>.media]:order-2",
       )}
     >
-      {/* Media */}
+      {/* Media and copy slide in from their own sides and meet at the seam; the phone drops in after */}
       <div
+        ref={revealRef(reverse ? "slide-end" : "slide-start")}
         className={cn(
           "media relative flex items-end overflow-hidden border-b border-line bg-[radial-gradient(500px_300px_at_50%_100%,rgb(139_92_246/0.28),transparent_70%)] px-5 pt-8 sm:px-8 lg:col-span-7 lg:border-b-0 lg:pt-12",
           reverse ? "lg:border-l lg:border-line" : "lg:border-r lg:border-line",
@@ -60,6 +77,7 @@ export function FeaturedProject({ study, index, reverse = false }: { study: Case
             <DeviceFrame
               image={phone.image}
               device="mobile"
+              reveal="drop"
               className="absolute -right-2 bottom-0 hidden w-[26%] max-w-[180px] rounded-b-none border-b-0 sm:block"
             />
           )}
@@ -67,7 +85,7 @@ export function FeaturedProject({ study, index, reverse = false }: { study: Case
       </div>
 
       {/* Copy */}
-      <div className="flex flex-col gap-5 p-5 sm:p-8 lg:col-span-5 lg:p-10">
+      <div ref={revealRef(reverse ? "slide-start" : "slide-end")} className="flex flex-col gap-5 p-5 sm:p-8 lg:col-span-5 lg:p-10">
         <Eyebrow tone="subtle">
           {String(index + 1).padStart(2, "0")} · {study.category}
         </Eyebrow>
@@ -75,7 +93,7 @@ export function FeaturedProject({ study, index, reverse = false }: { study: Case
           <h3 id={headingId} className="display m-0 text-[26px] sm:text-[32px]">
             {study.name}
           </h3>
-          {study.client !== study.name && <p className="m-0 mt-1 text-sm text-ink-subtle">for {study.client}</p>}
+          {study.client !== study.name && <p className="m-0 mt-1 text-sm text-ink-subtle">for {study.clientNote ?? study.client}</p>}
         </div>
         <p className="m-0 text-[15px] leading-relaxed text-ink-muted sm:text-base">{study.headline}</p>
 

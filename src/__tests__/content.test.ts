@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CASE_STUDIES, OTHER_PROJECTS, SOFTWARE_CASES, slugForLegacyKey } from "../content/work";
+import { CASE_STUDIES, RETIRED_SLUGS, SOFTWARE_CASES, WEBSITE_CASES, slugForLegacyKey } from "../content/work";
 import {
   ABOUT_DIFFERENTIATORS,
   APPLICATION_TYPES,
@@ -68,11 +68,38 @@ describe("case studies", () => {
   it("lead with software before websites", () => {
     const firstWebsite = CASE_STUDIES.findIndex((c) => c.kind === "website");
     expect(CASE_STUDIES.slice(firstWebsite).every((c) => c.kind === "website")).toBe(true);
-    expect(SOFTWARE_CASES.map((c) => c.slug)).toEqual(["street-cat-clinic", "meowmax"]);
+    // Client work first; SolidBooks is our own system and follows it
+    expect(SOFTWARE_CASES.map((c) => c.slug)).toEqual(["street-cat-clinic", "meowmax", "solidbooks"]);
   });
 
   it("no longer lists ELC Real Estate", () => {
-    expect(text([CASE_STUDIES, OTHER_PROJECTS])).not.toMatch(/ELC|elchomes/);
+    expect(text(CASE_STUDIES)).not.toMatch(/ELC|elchomes/);
+  });
+
+  it("shows the four custom-coded websites, in order", () => {
+    expect(WEBSITE_CASES.map((c) => c.slug)).toEqual(["weston-international-realty", "mercury-arts-press", "aronson-estates", "bci-insurance"]);
+    for (const slug of RETIRED_SLUGS) expect(CASE_STUDIES.some((c) => c.slug === slug), slug).toBe(false);
+  });
+
+  it("keeps planned work apart from what is built", () => {
+    for (const c of WEBSITE_CASES) {
+      expect(c.status, c.slug).toBeDefined();
+      expect(c.status!.built.length, c.slug).toBeGreaterThan(0);
+      // Every website is live and links to itself; anything unlaunched would carry no link
+      if (c.status!.launched) expect(c.links?.[0]?.url, c.slug).toMatch(/^https:\/\//);
+      else expect(c.links, c.slug).toBeUndefined();
+    }
+    // Not built yet: the portal for Aronson Estates; form delivery and PDF documents for BCI Insurance
+    const aronson = WEBSITE_CASES.find((c) => c.slug === "aronson-estates")!;
+    expect(text(aronson.status!.planned)).toMatch(/Administrative portal/);
+    expect(text(aronson.status!.built)).not.toMatch(/portal/i);
+    const bci = WEBSITE_CASES.find((c) => c.slug === "bci-insurance")!;
+    expect(bci.status!.launched).toBe(true);
+    expect(text(bci.status!.planned)).toMatch(/PDF/);
+    expect(text([bci.status!.built, bci.outcomes, bci.built])).not.toMatch(/generat|PDFs? (are|is)/i);
+    for (const c of [aronson, bci]) {
+      for (const h of c.highlights.filter((h) => /portal|PDF|delivery/i.test(h.title))) expect(h.title, c.slug).toMatch(/\(planned\)$/);
+    }
   });
 });
 
@@ -115,10 +142,14 @@ describe("services and positioning", () => {
 });
 
 describe("site copy", () => {
-  const all = [CASE_STUDIES, OTHER_PROJECTS, SERVICES, APPLICATION_TYPES, DIFFERENTIATORS, ABOUT_DIFFERENTIATORS, MISSION, VISION, PROCESS, SERVICE_FAQ, CONTACT_FAQ];
+  const all = [CASE_STUDIES, SERVICES, APPLICATION_TYPES, DIFFERENTIATORS, ABOUT_DIFFERENTIATORS, MISSION, VISION, PROCESS, SERVICE_FAQ, CONTACT_FAQ];
 
   it("makes no unsourced quantitative claims", () => {
-    expect(text([SERVICES, APPLICATION_TYPES, DIFFERENTIATORS, ABOUT_DIFFERENTIATORS, MISSION, VISION, PROCESS, SERVICE_FAQ, CONTACT_FAQ, OTHER_PROJECTS])).not.toMatch(QUANTITATIVE_CLAIM);
+    expect(text([SERVICES, APPLICATION_TYPES, DIFFERENTIATORS, ABOUT_DIFFERENTIATORS, MISSION, VISION, PROCESS, SERVICE_FAQ, CONTACT_FAQ])).not.toMatch(QUANTITATIVE_CLAIM);
+  });
+
+  it("no longer offers WordPress or page-builder work", () => {
+    expect(text([...all, COMPANY_DESCRIPTION, TAGLINE])).not.toMatch(/wordpress|elementor|woocommerce|page-builder site|theme-based/i);
   });
 
   it("contains no drafting placeholders", () => {

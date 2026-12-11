@@ -1,19 +1,21 @@
 import { expect, test } from "@playwright/test";
 
-// A stored cookie choice keeps the consent banner out of these tests (it has
-// its own spec). Rejected by default: nothing from Google loads.
-const consentRecord = (advertising) =>
-  JSON.stringify({
-    version: 1,
-    decidedAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-    advertising,
-    method: advertising ? "accept_all" : "reject_all",
-    gpc: false,
+import { blockTurnstile, stubTurnstile, TURNSTILE_SCRIPT, turnstileState } from "./turnstile.js";
+
+// Hosts that would mean advertising or analytics had come back
+const TRACKERS = /googletagmanager\.com|google-analytics\.com|doubleclick\.net|googleadservices\.com|google\.com\/pagead|googlesyndication\.com|facebook\.net|connect\.facebook\.com/;
+
+/** Records every request the page makes to another origin, and keeps trackers off the network */
+function watchThirdParties(page, baseURL) {
+  const origin = new URL(baseURL).origin;
+  const requests = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (/^https?:/.test(url) && new URL(url).origin !== origin) requests.push(url);
   });
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript((record) => localStorage.setItem("scs:consent", record), consentRecord(false));
-});
+  page.route(TRACKERS, (route) => route.abort());
+  return requests;
+}
 
 const NO_WEBGL = `
   const original = HTMLCanvasElement.prototype.getContext;
@@ -40,11 +42,12 @@ const heroHeading = (page) =>
 const solvedLine = (page) => page.getByText("Your business is unique. Your software should be too.");
 
 // Wait for the 3D scene to report ready (the loader's live region stops being busy)
+// Tests select the 3D scenes as canvas[data-engine] (set by three.js): the closing panel has a 2D canvas too
 const sceneReady = (page) => expect(page.locator('[role="status"][aria-busy="false"]')).toHaveCount(1);
 
 // Mouse-over the stage's centre column until the scene offers the grab cursor
 async function findLogoCube(page) {
-  const canvas = page.locator("canvas");
+  const canvas = page.locator("canvas[data-engine]");
   const box = await page.getByTestId("hero-stage").boundingBox();
   for (const fx of [0.5, 0.46, 0.54]) {
     for (let fy = 0.04; fy <= 0.6; fy += 0.02) {
@@ -65,7 +68,7 @@ test.describe("homepage hero", () => {
     await expect(heroHeading(page)).toBeVisible();
     const hero = page.getByRole("region", { name: /Custom Software/ });
     await expect(hero.getByRole("link", { name: "Discuss your project" })).toBeVisible();
-    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.locator("canvas[data-engine]")).toHaveCount(1);
 
     await page.getByRole("button", { name: "Place it for me" }).click();
     await expect(solvedLine(page)).toBeVisible();
@@ -83,7 +86,7 @@ test.describe("homepage hero", () => {
 
     await page.mouse.move(grab.x, grab.y);
     await page.mouse.down();
-    await expect(page.locator("canvas")).toHaveCSS("cursor", "grabbing");
+    await expect(page.locator("canvas[data-engine]")).toHaveCSS("cursor", "grabbing");
     // Only partway: the piece floats back and the puzzle stays unsolved
     for (let i = 1; i <= 4; i++) await page.mouse.move(grab.x, grab.y + i * 6);
     await page.mouse.up();
@@ -109,7 +112,7 @@ test.describe("homepage hero", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the pointer lights the grid, and leaves a trail of sparks once solved", async ({ page, isMobile }) => {
+  test("the pointer lights the grid, and places pieces on it once solved", async ({ page, isMobile }) => {
     test.skip(isMobile, "pointer hover");
     await page.goto("/");
     await sceneReady(page);
@@ -118,14 +121,21 @@ test.describe("homepage hero", () => {
     await page.mouse.move(box.x + 40, box.y + 40);
     await expect(hero).toHaveAttribute("data-pointer", "true");
     await expect(page.locator(".hero-spot")).toHaveAttribute("data-solved", "false");
-    // Unsolved: a quiet highlight, no sparks however far the pointer travels
+    // Unsolved: a quiet highlight, no pieces however far the pointer travels
+    const blocks = page.locator("canvas.hero-blocks");
     for (let i = 0; i < 10; i++) await page.mouse.move(box.x + 40 + i * 50, box.y + 300);
-    await expect(page.locator(".hero-spark")).toHaveCount(0);
+    await expect(blocks).toHaveAttribute("data-active", "false");
+    expect(Number((await blocks.getAttribute("data-lit")) ?? 0)).toBe(0);
 
     await page.getByRole("button", { name: "Place it for me" }).click();
     await expect(page.locator(".hero-spot")).toHaveAttribute("data-solved", "true");
+    // The solve sends a burst of pieces out from the cube, which then fades
+    await expect(blocks).toHaveAttribute("data-active", "true");
+    await expect.poll(async () => Number(await blocks.getAttribute("data-lit")), { timeout: 10_000 }).toBeGreaterThan(20);
+    await expect.poll(async () => Number(await blocks.getAttribute("data-lit")), { timeout: 10_000 }).toBeLessThan(15);
+    // Moving the pointer places pieces in the cells it crosses
     for (let i = 0; i < 10; i++) await page.mouse.move(box.x + 40 + i * 50, box.y + 320);
-    await expect.poll(() => page.locator(".hero-spark").count()).toBeGreaterThan(2);
+    await expect.poll(async () => Number(await blocks.getAttribute("data-lit"))).toBeGreaterThan(4);
     await page.mouse.move(5, 5);
     await expect(hero).toHaveAttribute("data-pointer", "false");
   });
@@ -157,7 +167,7 @@ test.describe("homepage hero", () => {
     await expect(page.getByRole("button", { name: "Place it for me" })).toBeVisible();
     await expect(circuit).toHaveAttribute("data-state", "off");
     expect(await page.evaluate(() => sessionStorage.getItem("scs:hero-solved"))).toBeNull();
-    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.locator("canvas[data-engine]")).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 
@@ -185,14 +195,14 @@ test.describe("homepage hero", () => {
     await page.goto("/");
     await expect(heroHeading(page)).toBeVisible();
     await expect(page.getByRole("img", { name: /completed Solid Code Solutions cube/ })).toBeVisible();
-    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("canvas[data-engine]")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Place it for me" })).toHaveCount(0);
   });
 
   test("swiping on the hero scrolls the page on touch devices", async ({ page, isMobile }) => {
     test.skip(!isMobile, "touch only");
     await page.goto("/");
-    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.locator("canvas[data-engine]")).toHaveCount(1);
     await page.waitForTimeout(2500); // let the scene finish loading
     const cdp = await page.context().newCDPSession(page);
     const { width, height } = page.viewportSize();
@@ -235,7 +245,7 @@ test.describe("about page SOLID exhibit", () => {
     // The board loads lazily; placements made before it loaded carry over
     // (two canvases: the hero's 3D stack and the board)
     await page.getByRole("progressbar", { name: "Pieces placed" }).scrollIntoViewIfNeeded();
-    await expect(page.locator("canvas")).toHaveCount(2);
+    await expect(page.locator("canvas[data-engine]")).toHaveCount(2);
     expect(errors).toEqual([]);
   });
 });
@@ -263,7 +273,7 @@ test.describe("navigation", () => {
 
   test("every page renders without errors", async ({ page }) => {
     const errors = watchErrors(page);
-    for (const path of ["/services", "/work", "/work/let-me-style-your-career", "/work/bio-coatings-blast-it-off", "/about", "/contact", "/privacy", "/terms"]) {
+    for (const path of ["/services", "/work", "/work/weston-international-realty", "/work/mercury-arts-press", "/work/aronson-estates", "/work/bci-insurance", "/about", "/contact", "/privacy", "/terms"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(page.locator("head title")).toHaveCount(1);
@@ -279,7 +289,7 @@ test.describe("navigation", () => {
     await expect(page.locator("main")).not.toContainText(/modernization/i);
     const footer = page.getByRole("contentinfo");
     await expect(footer.getByRole("link", { name: "Custom software" })).toHaveAttribute("href", "/services#custom");
-    await expect(footer.getByRole("link", { name: "Business websites" })).toHaveAttribute("href", "/services#websites");
+    await expect(footer.getByRole("link", { name: "Custom websites" })).toHaveAttribute("href", "/services#websites");
     await expect(footer.getByRole("link", { name: "+1 (954) 559-2944" })).toHaveAttribute("href", "tel:+19545592944");
     await expect(footer).not.toContainText(/WhatsApp/);
   });
@@ -289,7 +299,10 @@ test.describe("homepage sections", () => {
   test("tells the story in order and lights the process as it scrolls into view", async ({ page }) => {
     await page.goto("/");
     const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
-    const order = ["better way to run it", "isn't a template", "right digital solution", "Five stages", "Real systems", "What could your business"];
+    // What we do, what it can look like, proof, how a project runs, who we are, then the invitation
+    const order = ["right digital solution", "better way to run it", "Real systems", "Five stages", "isn't a template", "What could your business"];
+    // The introduction to the company leads to the About page
+    await expect(page.getByRole("region", { name: /isn't a template/ }).getByRole("link", { name: "More about us" })).toHaveAttribute("href", "/about");
     const positions = order.map((t) => headings.findIndex((h) => h.includes(t)));
     expect(positions, headings.join(" | ")).toEqual([...positions].sort((a, b) => a - b));
     expect(positions.every((p) => p >= 0)).toBe(true);
@@ -302,7 +315,7 @@ test.describe("homepage sections", () => {
     await page.mouse.wheel(0, 300);
     await expect.poll(() => timeline.getAttribute("data-active")).not.toBe("-1");
     // Scrolling past the whole timeline lights every step
-    await page.getByRole("heading", { name: "Real systems, solving real business problems." }).scrollIntoViewIfNeeded();
+    await page.getByRole("heading", { name: /Your business isn.t a template/ }).scrollIntoViewIfNeeded();
     await expect(timeline).toHaveAttribute("data-active", "4");
     await expect(timeline.locator("li[data-lit='true']")).toHaveCount(5);
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -366,11 +379,64 @@ test.describe("work and case studies", () => {
     await page.goto("/work");
     await expect(page.getByRole("heading", { level: 3, name: "Street Cat Clinic" })).toBeVisible();
     const headings = await page.getByRole("heading", { level: 3 }).allTextContents();
-    expect(headings.indexOf("Street Cat Clinic")).toBeLessThan(headings.indexOf("Let Me Style Your Career"));
+    expect(headings.indexOf("Street Cat Clinic")).toBeLessThan(headings.indexOf("Weston International Realty"));
+    // The four custom-coded websites, in their agreed order, each opening its own case study
+    const sites = await page.locator("#websites").getByRole("heading", { level: 3 }).allTextContents();
+    expect(sites).toEqual(["Weston International Realty", "Mercury Arts Press", "Aronson Estates", "BCI Insurance"]);
+    // Each card offers the case study and the live site, as two separate links
+    const bciCard = page.getByRole("article", { name: "BCI Insurance" });
+    await expect(bciCard.getByRole("link", { name: /Case study/ })).toHaveAttribute("href", "/work/bci-insurance");
+    await expect(bciCard.getByRole("link", { name: /Visit site/ })).toHaveAttribute("href", "https://bci-ins.com");
+    await expect(page.locator("#websites")).not.toContainText("In development");
+    await expect(page.locator("main")).not.toContainText(/WordPress|Elementor/i);
     await expect(page.locator("main")).not.toContainText("ELC Real Estate");
     await page.getByRole("article", { name: "Street Cat Clinic" }).getByRole("link", { name: "View case study" }).click();
     await expect(page).toHaveURL(/\/work\/street-cat-clinic$/);
     await expect(page).toHaveTitle(/Street Cat Clinic/);
+  });
+
+  test("“See the product” takes a software case study to its walkthrough", async ({ page }) => {
+    await page.goto("/work/meowmax");
+    await page.getByRole("link", { name: "See the product" }).click();
+    await expect(page).toHaveURL(/#walkthrough$/);
+    await expect(page.getByRole("heading", { name: /screen by screen/ })).toBeInViewport();
+  });
+
+  test("website case studies keep planned work apart from what is built", async ({ page }) => {
+    await page.goto("/work/bci-insurance");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("rebuilt around its forms");
+    const status = page.getByRole("region", { name: "Live · delivery planned" });
+    await expect(status).toContainText("Planned, not built yet");
+    await expect(status).toContainText("Automatic PDF documents filled from submitted answers");
+    // The header button opens the live site in a new tab
+    const visit = page.getByRole("link", { name: /Visit the site/ });
+    await expect(visit).toHaveAttribute("href", "https://bci-ins.com");
+    await expect(visit).toHaveAttribute("target", "_blank");
+
+    await page.goto("/work/aronson-estates");
+    await expect(page.getByRole("region", { name: "Live · portal planned" })).toContainText("Administrative portal: create, edit and publish articles");
+    await expect(page.getByRole("link", { name: /Visit Aronson Estates/ })).toHaveAttribute("href", "https://aronsonestates.com");
+
+    // A retired case study's address leads to the current website work
+    await page.goto("/work/let-me-style-your-career");
+    await expect(page).toHaveURL(/\/work#websites$/);
+  });
+
+  test("a case study opens at its top, however it is reached", async ({ page }) => {
+    // From a card far down the page, and by loading the address directly
+    await page.goto("/work");
+    const card = page.getByRole("article", { name: "SolidBooks" });
+    await card.scrollIntoViewIfNeeded();
+    await card.getByRole("link", { name: "View case study" }).click();
+    await expect(page).toHaveURL(/\/work\/solidbooks$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    await page.waitForTimeout(800); // after the walkthrough and images have settled
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.goto("/work/meowmax");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test("unknown case studies are Not Found", async ({ page }) => {
@@ -438,18 +504,15 @@ test.describe("work and case studies", () => {
 });
 
 test.describe("contact form", () => {
-  const conversions = (page) =>
-    page.evaluate(
-      () => (window.dataLayer || []).filter((a) => a[0] === "event" && a[1] === "conversion").length
-    );
+  const sendButton = (page) => page.getByRole("button", { name: "Send inquiry" });
+  const sentNotice = (page) => page.getByText("Thanks — we'll be in touch shortly.");
 
-  async function fillForm(page, { consent = true } = {}) {
-    await page.route("**/googletagmanager.com/**", (route) => route.abort());
-    if (consent) await page.addInitScript((record) => localStorage.setItem("scs:consent", record), consentRecord(true));
+  async function fillForm(page) {
     await page.goto("/contact");
     for (const [name, value] of [
       [/^Name/, "Jane Doe"],
       [/^Email/, "jane@example.com"],
+      [/Company or organization/, "Rivera Dental"],
       [/What would you like to build or improve/, "We need a booking site."],
     ]) {
       const field = page.getByRole("textbox", { name });
@@ -458,43 +521,218 @@ test.describe("contact form", () => {
       await field.fill(value);
       await expect(field).toHaveValue(value);
     }
+    await page.getByRole("combobox", { name: "What do you need?" }).selectOption({ label: "Business process automation" });
+    await page.getByRole("checkbox", { name: /I'm submitting a service inquiry, not a sales or marketing offer/ }).check();
   }
 
-  test("posts JSON to /api/contact and records one conversion on success", async ({ page }) => {
-    let sent;
-    await page.route("**/api/contact", async (route) => {
-      sent = route.request();
-      await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+  /** Answers /api/contact with each reply in turn and records what was posted */
+  async function mockEndpoint(page, ...replies) {
+    const posts = [];
+    await page.route("**/api/contact", (route) => {
+      posts.push(route.request());
+      const { status = 200, body = '{"ok":true}', headers = {} } = replies[Math.min(posts.length, replies.length) - 1] ?? {};
+      return route.fulfill({ status, contentType: "application/json", headers, body });
     });
-    await fillForm(page);
-    await page.getByRole("button", { name: "Send message" }).click();
+    return posts;
+  }
 
-    await expect(page.getByText("Thanks — we'll be in touch shortly.")).toBeVisible();
-    expect(sent.method()).toBe("POST");
-    expect(sent.headers()["content-type"]).toBe("application/json");
-    expect(sent.postDataJSON()).toMatchObject({ name: "Jane Doe", email: "jane@example.com", website: "" });
-    expect(await conversions(page)).toBe(1);
+  test("posts the whole inquiry with a security token, and tells no advertiser", async ({ page, baseURL }) => {
+    await stubTurnstile(page);
+    const thirdParties = watchThirdParties(page, baseURL);
+    const posts = await mockEndpoint(page);
+    await fillForm(page);
+    await sendButton(page).click();
+
+    await expect(sentNotice(page)).toBeVisible();
+    expect(posts).toHaveLength(1);
+    expect(posts[0].method()).toBe("POST");
+    expect(posts[0].headers()["content-type"]).toBe("application/json");
+    expect(posts[0].postDataJSON()).toMatchObject({
+      name: "Jane Doe",
+      email: "jane@example.com",
+      company: "Rivera Dental",
+      service: "process-automation",
+      message: "We need a booking site.",
+      phone: null,
+      confirm: true,
+      turnstileToken: "e2e-token-1",
+      website: "",
+    });
+    expect((await turnstileState(page)).options).toMatchObject({ action: "contact", theme: "dark" });
+
+    // Google Ads is gone: no conversion, no tag, no data layer, and the only
+    // other origin the page spoke to is Cloudflare's security check
+    expect(await page.evaluate(() => [typeof window.dataLayer, typeof window.gtag])).toEqual(["undefined", "undefined"]);
+    expect(await page.locator('script[src*="google"]').count()).toBe(0);
+    expect([...new Set(thirdParties.map((url) => new URL(url).host))]).toEqual(["challenges.cloudflare.com"]);
+    expect(await page.evaluate(() => document.cookie)).toBe("");
   });
 
-  test("shows the server's errors and records no conversion", async ({ page }) => {
-    await page.route("**/api/contact", (route) =>
-      route.fulfill({
-        status: 429,
-        contentType: "application/json",
-        headers: { "Retry-After": "1200" },
-        body: '{"ok":false,"error":"rate_limited","retryAfter":1200}',
-      })
+  test("requires the service and the confirmation before anything is posted", async ({ page }) => {
+    await stubTurnstile(page);
+    const posts = await mockEndpoint(page);
+    await page.goto("/contact");
+    await sendButton(page).click();
+
+    await expect(page.getByText("Please choose what you need help with.")).toBeVisible();
+    await expect(page.getByText("Please confirm that your message is about our services.")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "What do you need?" })).toHaveAttribute("aria-invalid", "true");
+    expect(posts).toHaveLength(0);
+    // Focus goes to the first field that needs fixing, and the problem is announced
+    await expect(page.getByRole("textbox", { name: /^Name/ })).toBeFocused();
+    await expect(page.getByRole("alert")).toHaveText("Please fix the highlighted fields.");
+  });
+
+  test("the honeypot is out of reach: not in the accessibility tree, never focused by Tab", async ({ page, isMobile }) => {
+    test.skip(isMobile, "keyboard navigation");
+    await stubTurnstile(page);
+    await page.goto("/contact");
+    await expect(page.getByRole("textbox", { name: /Leave this field empty/ })).toHaveCount(0);
+    const snapshot = await page.locator("#form").ariaSnapshot();
+    expect(snapshot).not.toMatch(/Leave this field empty|website/i);
+
+    // Tab from the first field through the whole form: the hidden field never takes focus
+    await page.getByRole("textbox", { name: /^Name/ }).focus();
+    const visited = [];
+    for (let i = 0; i < 14; i++) {
+      visited.push(await page.evaluate(() => document.activeElement?.getAttribute("name") ?? document.activeElement?.tagName));
+      await page.keyboard.press("Tab");
+    }
+    expect(visited).not.toContain("website");
+    expect(visited).toEqual(expect.arrayContaining(["name", "email", "company", "phone", "service", "message", "confirm"]));
+  });
+
+  test("shows the server's errors, and each new attempt carries a new token", async ({ page }) => {
+    await stubTurnstile(page);
+    const posts = await mockEndpoint(
+      page,
+      { status: 429, headers: { "Retry-After": "1200" }, body: '{"ok":false,"error":"rate_limited","retryAfter":1200}' },
+      { status: 503, body: '{"ok":false,"error":"unavailable"}' },
+      { status: 403, body: '{"ok":false,"error":"verification"}' },
+      {},
     );
     await fillForm(page);
-    await page.getByRole("button", { name: "Send message" }).click();
-    await expect(page.getByText(/Too many attempts/)).toBeVisible();
+    // Each response resets the check; a real visitor can't click before the new token arrives either
+    const send = async () => {
+      await expect(page.getByRole("group", { name: "Security check" }).getByText("Verified")).toBeVisible();
+      await sendButton(page).click();
+    };
 
-    await page.unroute("**/api/contact");
-    await page.route("**/api/contact", (route) =>
-      route.fulfill({ status: 503, contentType: "application/json", body: '{"ok":false,"error":"unavailable"}' })
-    );
-    await page.getByRole("button", { name: "Send message" }).click();
+    await send();
+    await expect(page.getByText(/Too many attempts/)).toBeVisible();
+    await send();
     await expect(page.getByText(/Couldn't send the message right now/)).toBeVisible();
-    expect(await conversions(page)).toBe(0);
+    // An expired or already-used token: the widget is reset and the visitor can simply resend
+    await send();
+    await expect(page.getByText(/couldn't verify your browser/)).toBeVisible();
+    await send();
+    await expect(sentNotice(page)).toBeVisible();
+
+    expect(posts.map((p) => p.postDataJSON().turnstileToken)).toEqual(["e2e-token-1", "e2e-token-2", "e2e-token-3", "e2e-token-4"]);
+    expect((await turnstileState(page)).resets).toBe(4);
+  });
+
+  test("waits for the security check, and recovers when its token expires", async ({ page }) => {
+    await stubTurnstile(page);
+    await page.addInitScript(() => {
+      // Hold the stand-in back until the test lets it pass
+      Object.defineProperty(window, "__turnstile", {
+        configurable: true,
+        set(value) {
+          value.auto = false;
+          Object.defineProperty(window, "__turnstile", { value, writable: true, configurable: true });
+        },
+      });
+    });
+    const posts = await mockEndpoint(page);
+    await fillForm(page);
+
+    await sendButton(page).click();
+    await expect(page.getByText("Please wait for the security check to finish, then send again.")).toBeVisible();
+    expect(posts).toHaveLength(0);
+
+    await page.evaluate(() => window.__turnstile.pass());
+    await expect(page.getByText("Please wait for the security check to finish, then send again.")).toBeHidden();
+    await page.evaluate(() => window.__turnstile.expire());
+    await expect(page.getByText("The security check expired and is being refreshed.")).toBeVisible();
+    await sendButton(page).click();
+    expect(posts).toHaveLength(0);
+
+    await page.evaluate(() => window.__turnstile.pass());
+    await sendButton(page).click();
+    await expect(sentNotice(page)).toBeVisible();
+    expect(posts.map((p) => p.postDataJSON().turnstileToken)).toEqual(["e2e-token-2"]);
+  });
+
+  test("a failed security check can be retried", async ({ page }) => {
+    await stubTurnstile(page);
+    await mockEndpoint(page);
+    await fillForm(page);
+    await page.evaluate(() => window.__turnstile.fail());
+
+    await expect(page.getByText("The security check didn't complete.")).toBeVisible();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("The security check didn't complete.")).toBeHidden();
+    await sendButton(page).click();
+    await expect(sentNotice(page)).toBeVisible();
+  });
+
+  test("without Cloudflare's script nothing is posted, and the visitor is told how to reach us", async ({ page }) => {
+    await blockTurnstile(page);
+    const posts = await mockEndpoint(page);
+    await fillForm(page);
+
+    await expect(page.getByText(/The security check couldn't load/)).toBeVisible();
+    await sendButton(page).click();
+    await expect(page.getByText("Please wait for the security check to finish, then send again.")).toBeVisible();
+    expect(posts).toHaveLength(0);
+    await expect(page.getByRole("group", { name: "Security check" }).getByRole("link", { name: "christian@solidcodesolutionsllc.com" })).toBeVisible();
+
+    // The blocker is switched off: "Try again" loads the check and the form works
+    await page.unroute(TURNSTILE_SCRIPT);
+    await stubTurnstile(page);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("group", { name: "Security check" }).getByText("Verified")).toBeVisible();
+    await sendButton(page).click();
+    await expect(sentNotice(page)).toBeVisible();
+    expect(posts).toHaveLength(1);
+  });
+
+  test("the security check fits the form on every screen", async ({ page }) => {
+    await stubTurnstile(page);
+    await page.goto("/contact");
+    const check = page.getByRole("group", { name: "Security check" });
+    await expect(check.getByText("Verified")).toBeVisible();
+    // It is a row of the form: as wide as the fields, and Cloudflare's own box stays out of sight
+    const form = await page.locator("#form").boundingBox();
+    const box = await check.boundingBox();
+    expect(Math.abs(box.x - form.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.width - form.width)).toBeLessThanOrEqual(1);
+    expect(box.height).toBeLessThanOrEqual(64);
+    await expect(page.getByTestId("turnstile")).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+});
+
+test.describe("privacy", () => {
+  test("no page loads advertising or analytics, and only the contact page reaches Cloudflare", async ({ page, baseURL }) => {
+    await stubTurnstile(page);
+    const thirdParties = watchThirdParties(page, baseURL);
+    // A choice stored by the old cookie banner is cleaned up, not acted on
+    await page.addInitScript(() => localStorage.setItem("scs:consent", '{"version":1,"advertising":true}'));
+
+    for (const path of ["/", "/services", "/work", "/work/meowmax", "/about", "/privacy", "/terms"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /cookie|accept all|reject all/i })).toHaveCount(0);
+    }
+    await page.waitForTimeout(500);
+    expect(thirdParties).toEqual([]);
+    expect(await page.evaluate(() => [typeof window.dataLayer, document.cookie, localStorage.getItem("scs:consent")])).toEqual(["undefined", "", null]);
+
+    await page.goto("/contact");
+    await expect(page.getByRole("group", { name: "Security check" }).getByText("Verified")).toBeVisible();
+    expect([...new Set(thirdParties.map((url) => new URL(url).host))]).toEqual(["challenges.cloudflare.com"]);
   });
 });

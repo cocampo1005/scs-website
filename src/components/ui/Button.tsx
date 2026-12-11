@@ -6,7 +6,7 @@ export type ButtonVariant = "primary" | "secondary" | "quiet";
 export type ButtonSize = "md" | "sm";
 
 const BASE =
-  "inline-flex shrink-0 items-center justify-center gap-2.5 rounded-[var(--radius-control)] font-sans font-semibold whitespace-nowrap no-underline transition-[filter,border-color,background-color] duration-150 ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex shrink-0 items-center justify-center gap-2.5 rounded-[var(--radius-control)] font-sans font-semibold whitespace-nowrap no-underline transition-[filter,border-color,background-color,transform] duration-150 ease-[var(--ease-out)] motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // gradient-brand: primary CTA only. Hover lifts brightness 12%, no scaling.
@@ -74,7 +74,7 @@ export function ArrowIcon({ className }: { className?: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className={className}
+      className={cn("arrow-nudge", className)}
     >
       <path d="M5 12h14M13 6l6 6-6 6" />
     </svg>

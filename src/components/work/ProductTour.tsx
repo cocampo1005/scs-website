@@ -18,6 +18,8 @@ export function ProductTour({ name, groups }: { name: string; groups: readonly T
   const [groupIndex, setGroupIndex] = useState(0);
   const [index, setIndex] = useState(0);
   const [enlarged, setEnlarged] = useState(false);
+  // Which way the last move went: the next screen slides in from that side
+  const [dir, setDir] = useState<1 | -1>(1);
   const base = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -28,17 +30,27 @@ export function ProductTour({ name, groups }: { name: string; groups: readonly T
   const image = images[index] ?? images[0]!;
   const title = image.title ?? image.alt;
 
-  const go = (next: number) => setIndex(((next % count) + count) % count);
+  const go = (next: number) => {
+    setDir(next < index ? -1 : 1);
+    setIndex(((next % count) + count) % count);
+  };
   const pickGroup = (i: number) => {
+    setDir(i < groupIndex ? -1 : 1);
     setGroupIndex(i);
     setIndex(0);
   };
 
-  // Thumbnails scroll to keep the current one in view
+  // The thumbnail strip scrolls sideways to keep the current one in view. Only
+  // the strip moves: scrollIntoView would also scroll the page, and on load
+  // that dropped visitors at the walkthrough instead of the top.
   const thumbsRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    const el = thumbsRef.current?.children[index] as HTMLElement | undefined;
-    el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const strip = thumbsRef.current;
+    const el = strip?.children[index] as HTMLElement | undefined;
+    if (!strip || !el) return;
+    const left = el.offsetLeft - strip.offsetLeft;
+    if (left < strip.scrollLeft) strip.scrollLeft = left;
+    else if (left + el.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left + el.offsetWidth - strip.clientWidth;
   }, [index, groupIndex]);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -108,7 +120,7 @@ export function ProductTour({ name, groups }: { name: string; groups: readonly T
           onPointerCancel={() => (swipe.current = null)}
         >
           <div aria-live="polite" aria-atomic="true">
-            <figure key={`${groupIndex}-${index}`} className="m-0 motion-safe:animate-reveal">
+            <figure key={`${groupIndex}-${index}`} data-dir={dir} className="tour-screen m-0">
               <DeviceFrame image={image} device={group.device} className={group.device === "mobile" ? "w-[56%] max-w-[250px]" : undefined} />
               <figcaption className="sr-only">
                 Screen {index + 1} of {count}: {title}
@@ -132,8 +144,11 @@ export function ProductTour({ name, groups }: { name: string; groups: readonly T
           <p className="label m-0 text-ink-subtle">
             {index + 1} / {count} · {group.title}
           </p>
-          <h3 className="display m-0 text-xl sm:text-2xl">{title}</h3>
-          {image.caption && <p className="m-0 text-[15px] leading-relaxed text-ink-muted">{image.caption}</p>}
+          {/* Title and caption change with the screen, a beat behind it */}
+          <div key={`${groupIndex}-${index}`} className="tour-copy flex flex-col gap-4">
+            <h3 className="display m-0 text-xl sm:text-2xl">{title}</h3>
+            {image.caption && <p className="m-0 text-[15px] leading-relaxed text-ink-muted">{image.caption}</p>}
+          </div>
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
             <button
               type="button"

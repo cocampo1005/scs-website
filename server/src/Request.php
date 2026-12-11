@@ -7,7 +7,7 @@ namespace Scs\Contact;
 final class Request
 {
     /** Bodies above this are rejected with 413 */
-    public const MAX_BODY_BYTES = 16384;
+    public const MAX_BODY_BYTES = 32768;
 
     public function __construct(
         public readonly string $method,

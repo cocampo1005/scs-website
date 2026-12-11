@@ -3,12 +3,13 @@ import JsonLd from "../components/JsonLd";
 import { PageHeader } from "../components/layout/PageHeader";
 import { ClosingCta } from "../components/ClosingCta";
 import { FeaturedProject } from "../components/work/FeaturedProject";
-import { Bento, Tile } from "../components/ui/Bento";
-import { ArrowIcon } from "../components/ui/Button";
-import { Container, Eyebrow, SectionHeading } from "../components/ui/Section";
-import { OTHER_PROJECTS, SOFTWARE_CASES, WEBSITE_CASES, workPath } from "../content/work";
+import { WebsiteCard } from "../components/work/WebsiteCard";
+import { Bento } from "../components/ui/Bento";
+import { Container, SectionHeading } from "../components/ui/Section";
+import { SOFTWARE_CASES, WEBSITE_CASES, workPath } from "../content/work";
 import { ORIGIN } from "../constants/seo";
 import { useScrollToHash } from "../hooks/useScrollToHash";
+import { revealGroup } from "../motion/reveal";
 
 export default function Work() {
   useScrollToHash();
@@ -16,7 +17,7 @@ export default function Work() {
     <>
       <SEO
         title="Work: Custom Software Case Studies"
-        description="Custom software in daily use: a records management platform and a scheduling platform, each built around a real business process, plus the websites we've built for businesses."
+        description="Custom software in daily use: a records management platform, a scheduling platform and our own financial management platform, each built around a real business process, plus custom-coded websites with working functionality built in."
         path="/work"
       >
         <JsonLd
@@ -37,7 +38,7 @@ export default function Work() {
       <PageHeader
         eyebrow="Work"
         title="Real systems, built around real processes."
-        lead="Each software project below started with a process that generic tools couldn't handle. The websites that follow are the secondary service."
+        lead="Each software project below started with a process that generic tools couldn't handle. The custom-coded websites that follow are the secondary service, each with working functionality built in."
       />
 
       <section aria-labelledby="software" className="pb-16 lg:pb-24">
@@ -55,38 +56,14 @@ export default function Work() {
         <Container className="flex flex-col gap-6">
           <SectionHeading
             id="websites-heading"
-            eyebrow="Business websites"
-            title="Websites & web experiences"
+            eyebrow="Custom-coded websites"
+            title="Websites that do more than inform"
             size="md"
-            lead="Professional websites built for businesses that want to be found and contacted. A secondary service, shown here in brief."
+            lead="Our secondary service: websites written from scratch, with the working parts a business needs built in. Live property data, a subscriber system, guided forms and content the client can manage."
           />
-          <Bento>
+          <Bento ref={revealGroup("drop")}>
             {WEBSITE_CASES.map((c) => (
-              <Tile key={c.slug} to={workPath(c.slug)} span={{ md: 6, lg: 6 }} className="grid sm:grid-cols-[200px_minmax(0,1fr)]">
-                <img src={c.cover.src} alt="" loading="lazy" className="h-40 w-full object-cover object-top sm:h-full" />
-                <div className="flex flex-col gap-2 p-5 sm:p-[22px]">
-                  <Eyebrow tone="subtle">{c.category}</Eyebrow>
-                  <h3 className="display m-0 text-xl">{c.name}</h3>
-                  <p className="m-0 text-sm text-ink-muted">{c.teaser}</p>
-                  <span className="mt-auto inline-flex items-center gap-1.5 pt-2 text-[13px] font-semibold text-link">
-                    Case study <ArrowIcon className="size-3.5" />
-                  </span>
-                </div>
-              </Tile>
-            ))}
-            {OTHER_PROJECTS.map((p) => (
-              <Tile key={p.name} to={p.url} span={{ base: 1, md: 3, lg: 6 }} className="grid sm:grid-cols-[200px_minmax(0,1fr)]">
-                <img src={p.image.src} alt={p.image.alt} loading="lazy" className="h-40 w-full object-cover object-top sm:h-full" />
-                <div className="flex flex-col gap-2 p-5 sm:p-[22px]">
-                  <Eyebrow tone="subtle">{p.role}</Eyebrow>
-                  <h3 className="display m-0 text-xl">{p.name}</h3>
-                  <p className="m-0 text-sm text-ink-muted max-sm:hidden">{p.summary}</p>
-                  <span className="mt-auto inline-flex items-center gap-1.5 pt-2 text-[13px] font-semibold text-link">
-                    Visit the site <span aria-hidden="true">↗</span>
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </span>
-                </div>
-              </Tile>
+              <WebsiteCard key={c.slug} study={c} />
             ))}
           </Bento>
         </Container>

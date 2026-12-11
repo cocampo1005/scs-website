@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, HTMLAttributes, PointerEvent, ReactNode } from "react";
+import type { ComponentProps, HTMLAttributes, PointerEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "./cn";
 
@@ -47,7 +47,7 @@ function spanClass(span: Span = {}, rows: RowSpan = {}) {
   );
 }
 
-type BentoProps = ComponentPropsWithoutRef<"div"> & {
+type BentoProps = ComponentProps<"div"> & {
   /** Fixed row height on desktop, for bentos built from row spans */
   rowHeight?: "auto" | "150" | "160";
 };

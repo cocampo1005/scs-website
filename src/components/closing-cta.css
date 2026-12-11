@@ -1,5 +1,6 @@
-/* Closing CTA: layered glow, pointer spotlight (--x/--y) and a node network
-   that pulses while the panel is on screen. */
+/* Closing CTA: layered glow, a patch of the grid lit around the pointer
+   (--x/--y in px, data-pointer on the panel), and a canvas of pieces that
+   snap onto the grid's cells (BlockField in ClosingCta.tsx). */
 
 .cta-panel {
   background: linear-gradient(180deg, rgb(27 21 41 / 0.9), rgb(13 9 22 / 0.96));
@@ -10,99 +11,32 @@
 
 .cta-glow {
   background:
-    radial-gradient(520px 320px at var(--x, 50%) var(--y, 40%), rgb(232 121 249 / 0.2), transparent 70%),
+    radial-gradient(520px 320px at var(--x, 50%) var(--y, 40%), rgb(232 121 249 / 0.16), transparent 70%),
     radial-gradient(700px 360px at 50% 110%, rgb(124 58 237 / 0.35), transparent 70%),
     radial-gradient(500px 260px at 90% -10%, rgb(192 38 211 / 0.22), transparent 70%);
-  transition: background-position 120ms linear;
 }
 
-.cta-field {
-  z-index: -1;
-  opacity: 0.9;
-}
-
-.cta-wire {
-  fill: none;
-  stroke: rgb(196 181 253 / 0.18);
-  stroke-width: 1.5;
-}
-
-/* A short bright dash travels each wire on its own period */
-.cta-field[data-active="true"] .cta-wire {
-  stroke: rgb(232 121 249 / 0.55);
-  stroke-dasharray: 28 900;
-  stroke-dashoffset: 28;
-  animation: cta-travel calc(7s + var(--i, 0) * 0.9s) linear calc(var(--i, 0) * -1.3s) infinite;
-}
-
-.cta-node-core {
-  fill: #f0abfc;
-  opacity: 0.55;
-}
-
-.cta-node-halo {
-  fill: rgb(232 121 249 / 0.14);
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: scale(0.5);
+/* Brighter grid lines in a circle around the pointer; .grid-motif supplies --cell */
+.cta-grid-lit {
+  background-image:
+    linear-gradient(rgb(240 171 252 / 0.5) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(240 171 252 / 0.5) 1px, transparent 1px);
+  mask-image: radial-gradient(circle 210px at var(--x, -999px) var(--y, -999px), #000 0%, rgb(0 0 0 / 0.45) 45%, transparent 100%);
   opacity: 0;
+  transition: opacity 400ms var(--ease-out);
 }
 
-.cta-field[data-active="true"] .cta-node-halo {
-  animation: cta-halo calc(5s + var(--i, 0) * 0.45s) ease-in-out calc(var(--i, 0) * -0.8s) infinite;
+.cta-panel[data-pointer="true"] .cta-grid-lit {
+  opacity: 1;
 }
 
-.cta-field[data-active="true"] .cta-node-core {
-  animation: cta-core calc(5s + var(--i, 0) * 0.45s) ease-in-out calc(var(--i, 0) * -0.8s) infinite;
-}
-
-@keyframes cta-travel {
-  0% {
-    stroke-dashoffset: 28;
-    opacity: 0;
-  }
-  5% {
-    opacity: 1;
-  }
-  60% {
-    opacity: 1;
-  }
-  70%,
-  100% {
-    stroke-dashoffset: -900;
-    opacity: 0;
-  }
-}
-
-@keyframes cta-halo {
-  0%,
-  100% {
-    transform: scale(0.5);
-    opacity: 0;
-  }
-  50% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes cta-core {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 1;
-  }
+.cta-blocks {
+  z-index: -1;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cta-glow {
+  .cta-grid-lit {
     transition: none;
-  }
-  .cta-wire,
-  .cta-node-halo,
-  .cta-node-core {
-    animation: none !important;
   }
 }

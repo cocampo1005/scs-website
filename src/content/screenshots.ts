@@ -33,33 +33,21 @@ import mmMob8 from "../assets/projects/meowmax/meowmax-fully-booked.webp";
 import mmMob9 from "../assets/projects/meowmax/meowmax-appointments-history.webp";
 import mmMob10 from "../assets/projects/meowmax/meowmax-user-profile.webp";
 
-// Let Me Style Your Career Screenshots
-import lmsycBookingForm from "../assets/projects/lmsyc/lmsyc-booking-form.webp";
-import lmsycBookingSetup from "../assets/projects/lmsyc/lmsyc-booking-setup.webp";
-import lmsycFreeLeadMagnet from "../assets/projects/lmsyc/lmsyc-free-lead-magnet.webp";
-import lmsycMasterclassLeadMagnet from "../assets/projects/lmsyc/lmsyc-masterclass-lead-magnet.webp";
-import lmsycPopup from "../assets/projects/lmsyc/lmsyc-popup.webp";
-import lmsycBio from "../assets/projects/lmsyc/lmsyc-bio.webp";
-
-// Bio-Coatings Screenshots
-import BioHomepage from "../assets/projects/bio/bio-coatings-homepage.webp";
-import BioServices from "../assets/projects/bio/bio-coatings-services-page.webp";
-import BioAutomotiveIndustry from "../assets/projects/bio/bio-coatings-automative-industry.webp";
-import BioAutomotiveFinish from "../assets/projects/bio/bio-coatings-automative-finish.webp";
-import BioConnectBlast from "../assets/projects/bio/bio-coatings-connect-to-blast-it-off.webp";
-import BioContact from "../assets/projects/bio/bio-coatings-contact.webp";
-import BioFooter from "../assets/projects/bio/bio-coatings-footer.webp";
-
-// Blast-It-Off Screenshots
-import BlastHomepage from "../assets/projects/bio/blast-it-off-homepage.webp";
-import BlastServices from "../assets/projects/bio/blast-it-off-services-page.webp";
-import BlastAutomotive from "../assets/projects/bio/blast-it-off-automative-industry.webp";
-import BlastMediaTypes from "../assets/projects/bio/blast-it-off-media-types-page.webp";
-import BlastConnectBio from "../assets/projects/bio/blast-it-off-connect-to-bio-coatings.webp";
-import BlastContact from "../assets/projects/bio/blast-it-off-contact.webp";
-import BlastFooter from "../assets/projects/bio/blast-it-off-footer.webp";
-
-
+// SolidBooks Screenshots (a fictional company, "Example Design Studio")
+import sbDashboard from "../assets/projects/solidbooks/solidbooks-dashboard.webp";
+import sbInvoices from "../assets/projects/solidbooks/solidbooks-invoices.webp";
+import sbInvoiceEditor from "../assets/projects/solidbooks/solidbooks-invoice-editor.webp";
+import sbInvoiceHistory from "../assets/projects/solidbooks/solidbooks-invoice-history.webp";
+import sbEstimateBillingPlan from "../assets/projects/solidbooks/solidbooks-estimate-billing-plan.webp";
+import sbRecurringSchedule from "../assets/projects/solidbooks/solidbooks-recurring-schedule.webp";
+import sbRecurringPreview from "../assets/projects/solidbooks/solidbooks-recurring-preview.webp";
+import sbCardAuthorization from "../assets/projects/solidbooks/solidbooks-card-authorization.webp";
+import sbPaymentPage from "../assets/projects/solidbooks/solidbooks-payment-page.webp";
+import sbBankReview from "../assets/projects/solidbooks/solidbooks-bank-review.webp";
+import sbProfitAndLoss from "../assets/projects/solidbooks/solidbooks-profit-and-loss.webp";
+import sbBalanceSheet from "../assets/projects/solidbooks/solidbooks-balance-sheet.webp";
+import sbMobilePaymentPage from "../assets/projects/solidbooks/solidbooks-mobile-payment-page.webp";
+import sbMobileDashboard from "../assets/projects/solidbooks/solidbooks-mobile-dashboard.webp";
 
 export const sccScreenshots: Screenshot[] = [
   {
@@ -252,145 +240,92 @@ export const mmMobileScreenshots: Screenshot[] = [
   },
 ];
 
-export const lmsycScreenshots: Screenshot[] = [
+export const sbDesktopScreenshots: Screenshot[] = [
   {
-    src: lmsycBookingForm,
-    alt: "Let Me Style Your Career 1:1 coaching booking form",
-    caption:
-      "Custom 1:1 booking experience built to move users from intent to paid session with minimal friction.",
+    src: sbDashboard,
+    alt: "SolidBooks dashboard showing amounts owed, overdue and due soon, and each bank account's balance compared with the books.",
+    title: "Dashboard: receivables and bank versus books",
+    caption: "What is owed, overdue and due soon, with every bank account compared to the books and each difference explained in plain words.",
   },
   {
-    src: lmsycBookingSetup,
-    alt: "SuperProfile 1:1 session setup dashboard for Let Me Style Your Career",
-    caption:
-      "Backend session configuration integrating scheduling, payment processing, and automated confirmations.",
+    src: sbInvoices,
+    alt: "SolidBooks invoice list with unsent, sent and overdue invoices, their due dates, totals and amounts due.",
+    title: "Invoices: status at a glance",
+    caption: "Unpaid, draft and all invoices, with overdue amounts called out and a payment recorded from any row.",
   },
   {
-    src: lmsycFreeLeadMagnet,
-    alt: "FREE Fashion Career Guide lead capture funnel",
-    caption:
-      "Lead capture funnel for the free Fashion Career Guide, designed to convert traffic into segmented email subscribers.",
+    src: sbInvoiceEditor,
+    alt: "SolidBooks invoice editor with the customer, payment terms and line items priced by hours and rate.",
+    title: "Invoice editor",
+    caption: "Items come from the catalog with hours and rates; terms set the due date; the invoice can be previewed before it is approved.",
   },
   {
-    src: lmsycMasterclassLeadMagnet,
-    alt: "Masterclass waitlist lead capture funnel",
-    caption:
-      "Masterclass waitlist funnel structured to qualify prospects and nurture higher-intent leads.",
+    src: sbInvoiceHistory,
+    alt: "SolidBooks invoice page showing when it was created and sent, the customer's private link and the email delivery record.",
+    title: "Invoice history and customer link",
+    caption: "Every invoice keeps its revisions, the PDF exactly as the customer received it, a private View & Pay link and a record of each email.",
   },
   {
-    src: lmsycPopup,
-    alt: "10 percent off first booking promotional popup",
-    caption:
-      "Strategic promotional popup used to increase booking conversions and capture high-intent visitors.",
+    src: sbEstimateBillingPlan,
+    alt: "SolidBooks accepted estimate with line items and a billing plan showing how much has been invoiced and collected.",
+    title: "Estimates and Billing Plans",
+    caption: "An accepted estimate is billed in milestones, with a running view of what has been collected, invoiced and left to invoice.",
   },
   {
-    src: lmsycBio,
-    alt: "Meet the coach bio section for Let Me Style Your Career",
-    caption:
-      "Brand positioning section establishing authority, credibility, and trust to support premium pricing.",
-  },
-];
-
-export const bioCoatingsScreenshots: Screenshot[] = [
-  {
-    src: BioHomepage,
-    alt: "Homepage: Bio-Coatings",
-    title: "Homepage — Bio-Coatings",
-    caption:
-      "The redesigned homepage emphasizes the company’s expertise in powder coating with strong visuals, bold calls to action, and improved SEO structure.",
+    src: sbRecurringSchedule,
+    alt: "SolidBooks recurring invoice editor with the schedule, what happens when an invoice is generated and how it is paid.",
+    title: "Recurring invoices",
+    caption: "A schedule states how often an invoice is created, whether it is approved and emailed automatically, and how the customer pays.",
   },
   {
-    src: BioServices,
-    alt: "Services Page: Powder Coating & More",
-    title: "Services Page — Powder Coating & More",
-    caption:
-      "Showcases Bio-Coatings’ full range of surface finishing services with clear sections and a lead-focused 'Request a Quote' CTA.",
+    src: sbRecurringPreview,
+    alt: "SolidBooks preview of the email, invoice page and PDF a recurring schedule will send to the customer.",
+    title: "Preview what the customer receives",
+    caption: "Before anything is billed, the exact email, invoice page and PDF can be read as the customer will see them.",
   },
   {
-    src: BioAutomotiveIndustry,
-    alt: "Industry Page: Automotive Powder Coating",
-    title: "Industry Page — Automotive Powder Coating",
-    caption:
-      "Dedicated industry page highlighting professional automotive powder coating, optimized for relevant search terms and client targeting.",
+    src: sbCardAuthorization,
+    alt: "Customer page for authorizing automatic card payments, with the amount, timing and plain-language terms.",
+    title: "Customer-authorized automatic payment",
+    caption: "Customers opt in to automatic card payments on a page that states the amount, the timing and how to change or cancel.",
   },
   {
-    src: BioAutomotiveFinish,
-    alt: "Finishes Page: Automotive Metallic",
-    title: "Finishes Page — Automotive Metallic",
-    caption:
-      "Features high-gloss metallic finishes with a call-to-action phone link for instant mobile conversions.",
+    src: sbPaymentPage,
+    alt: "Customer payment page for an invoice, with the amount due, bank transfer details and a card option.",
+    title: "Customer payment page",
+    caption: "Each invoice has a private page where the customer sees what is due, downloads the PDF and pays by bank transfer or card.",
   },
   {
-    src: BioConnectBlast,
-    alt: "Cross-Promotion: Blast-It-Off Section",
-    title: "Cross-Promotion — Blast-It-Off Section",
-    caption:
-      "Integrated section promoting the sister company Blast-It-Off, visually tying both brands together for mutual traffic and authority.",
+    src: sbBankReview,
+    alt: "SolidBooks bank transactions with suggested matches, confidence levels and the reason for each suggestion.",
+    title: "Bank transactions, matched",
+    caption: "Bank transactions arrive daily and are kept as the bank sent them. Matches are suggested with their reasons, and nothing posts until it is confirmed.",
   },
   {
-    src: BioContact,
-    alt: "Bio-Coatings contact and quote page",
-    title: "Contact & Quote Page",
-    caption:
-      "Simplified quote request form with integrated map, ensuring direct inquiries and optimized local SEO via embedded Google Business listing.",
+    src: sbProfitAndLoss,
+    alt: "SolidBooks Profit and Loss report with income and expense accounts and a notice about transactions not yet reviewed.",
+    title: "Profit & Loss",
+    caption: "Reports come straight from the books, and say what has not been reviewed yet before the figures are relied on.",
   },
   {
-    src: BioFooter,
-    alt: "Footer Navigation: Industries & Services Overview",
-    title: "Footer Navigation — Industries & Services Overview",
-    caption:
-      "Comprehensive footer design linking all service categories and industries, with structured navigation for SEO clarity and usability.",
+    src: sbBalanceSheet,
+    alt: "SolidBooks Balance Sheet listing cash and bank accounts, accounts receivable and total assets.",
+    title: "Balance Sheet",
+    caption: "Assets, liabilities and equity as of any date, computed from the same entries as every other report.",
   },
 ];
 
-export const blastItOffScreenshots: Screenshot[] = [
+export const sbMobileScreenshots: Screenshot[] = [
   {
-    src: BlastHomepage,
-    alt: "Homepage: Blast-It-Off",
-    title: "Homepage — Blast-It-Off",
-    caption:
-      "A bold, modern homepage introducing the sandblasting brand with a dark, star-speckled motif, clear CTAs, and service highlights optimized for conversion.",
+    src: sbMobilePaymentPage,
+    alt: "Customer payment page on a phone, showing the invoice amount due and the choice of bank transfer or card.",
+    title: "Paying an invoice on a phone",
+    caption: "The payment page is designed for a phone: the amount, the due date and the ways to pay, without signing in.",
   },
   {
-    src: BlastServices,
-    alt: "Services Page: Comprehensive Sandblasting",
-    title: "Services Page — Comprehensive Sandblasting",
-    caption:
-      "Outlines the company’s full suite of sandblasting services with educational sections on benefits, applications, and process transparency.",
-  },
-  {
-    src: BlastAutomotive,
-    alt: "Industry Page: Automotive Sandblasting",
-    title: "Industry Page — Automotive Sandblasting",
-    caption:
-      "Showcases automotive sandblasting with visual storytelling and a bright orange CTA to encourage quote requests from car enthusiasts and restorers.",
-  },
-  {
-    src: BlastMediaTypes,
-    alt: "Media Types Page: Sandblasting Materials",
-    title: "Media Types Page — Sandblasting Materials",
-    caption:
-      "Educational page explaining various blasting media and their properties, designed to improve SEO relevance and customer understanding.",
-  },
-  {
-    src: BlastConnectBio,
-    alt: "Cross-Promotion: Bio-Coatings Partnership",
-    title: "Cross-Promotion — Bio-Coatings Partnership",
-    caption:
-      "Features the Bio-Coatings armadillo logo with a detailed explanation of how both companies complement each other’s services for a full finishing solution.",
-  },
-  {
-    src: BlastContact,
-    alt: "Blast-It-Off contact and quote page",
-    title: "Contact & Quote Page",
-    caption:
-      "Simple, friction-free contact form with large, accessible buttons and clear local business info for improved lead conversion.",
-  },
-  {
-    src: BlastFooter,
-    alt: "Footer Navigation: Overview & Media Types",
-    title: "Footer Navigation — Overview & Media Types",
-    caption:
-      "A structured footer featuring service categories, media types, and business information, unified visually with the orange-navy brand palette.",
+    src: sbMobileDashboard,
+    alt: "SolidBooks dashboard on a phone with amounts owed, overdue and due in the next 30 days.",
+    title: "The dashboard on a phone",
+    caption: "The same figures as the desktop, arranged for a small screen.",
   },
 ];

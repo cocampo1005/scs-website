@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-e2e
 dist-ssr
 *.local
 
@@ -29,6 +30,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Not a secret: Cloudflare's public Turnstile test key, for the e2e build
+!.env.e2e
 
 # Test output
 playwright-report

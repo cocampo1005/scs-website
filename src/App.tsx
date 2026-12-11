@@ -1,8 +1,7 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import SiteHeader from "./components/layout/SiteHeader";
 import SiteFooter from "./components/layout/SiteFooter";
-import { ConsentProvider } from "./consent/ConsentProvider";
 import Home from "./pages/Home";
 import { slugForLegacyKey, workPath } from "./content/work";
 
@@ -32,6 +31,17 @@ function ScrollToTop() {
   return null;
 }
 
+// After an in-app navigation the new page settles in. The first page of a
+// visit (location key "default") paints at once, so it never delays content.
+function RouteFade({ children }: { children: ReactNode }) {
+  const { pathname, key } = useLocation();
+  return (
+    <div key={pathname} className={key === "default" ? undefined : "motion-route-in"}>
+      {children}
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -42,26 +52,26 @@ export default function App() {
         Skip to content
       </a>
       <ScrollToTop />
-      <ConsentProvider>
       <SiteHeader />
       <main id="main" tabIndex={-1} className="min-h-[70svh] outline-none">
         <Suspense fallback={<div className="min-h-screen" />}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/services" element={<Services />} />
-            <Route path="/work" element={<Work />} />
-            <Route path="/work/:slug" element={<CaseStudy />} />
-            <Route path="/projects" element={<ProjectsRedirect />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <RouteFade>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/services" element={<Services />} />
+              <Route path="/work" element={<Work />} />
+              <Route path="/work/:slug" element={<CaseStudy />} />
+              <Route path="/projects" element={<ProjectsRedirect />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </RouteFade>
         </Suspense>
       </main>
       <SiteFooter />
-      </ConsentProvider>
     </BrowserRouter>
   );
 }

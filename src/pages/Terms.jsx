@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import JsonLd from "../components/JsonLd";
 import SEO from "../components/SEO";
 import { TERMS_LAST_UPDATED, formatLegalDate } from "../constants/legal";
@@ -76,6 +77,32 @@ export default function Terms() {
             Our website may contain links to third-party sites. Solid Code
             Solutions is not responsible for the content or privacy practices of
             those sites.
+          </p>
+
+          <h2 className="display text-xl sm:text-2xl mt-12 mb-3 text-ink">
+            Contact Form and Unsolicited Messages
+          </h2>
+          <p className="mb-4">
+            The contact form is for people and organizations who want to ask
+            about the services Solid Code Solutions provides. You agree not to
+            use it to send unsolicited commercial messages, including offers of
+            marketing, search-engine optimization, website design, software,
+            lead-generation, staffing or financing services, or to submit it
+            through automated software.
+          </p>
+          <p className="mb-4">
+            Messages sent through the form pass a security check and are
+            filtered automatically for unsolicited advertising, as described in
+            our{" "}
+            <Link
+              to="/privacy"
+              className="text-link underline underline-offset-2 hover:text-white"
+            >
+              Privacy Policy
+            </Link>
+            . We may limit, label or decline to answer messages that break
+            these terms, and block senders who repeat them. Sending a message
+            does not create a client relationship or oblige us to reply.
           </p>
 
           <h2 className="display text-xl sm:text-2xl mt-12 mb-3 text-ink">

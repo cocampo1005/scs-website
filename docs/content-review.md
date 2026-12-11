@@ -56,9 +56,9 @@ confirmed. Nothing will be published until you've reviewed the final list.
 
 | Item | Status |
 |---|---|
-| Google Ads tag (`AW-17675252735`) | Kept unchanged. **Decision:** see `docs/tracking-assessment.md` |
-| Privacy policy | Accurate for the current setup. It must change in the same release as the SMTP migration, and again if the Ads tag is removed or consent is added |
-| Contact JSON-LD `areaServed: US, CO`, `availableLanguage: en, es` | **Decision:** confirm (this also affects the consent assessment) |
+| Google Ads tag | **Removed 10 Dec 2026**, with the cookie banner that gated it. See `docs/contact-security.md` |
+| Privacy policy | Accurate for the current setup. It changed with the SMTP migration, and again on 10 Dec 2026 (Turnstile, message filtering, advertising removed) |
+| Contact JSON-LD `areaServed: US, CO`, `availableLanguage: en, es` | **Decision:** confirm |
 
 ## 5. Spanish (future)
 

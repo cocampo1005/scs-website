@@ -26,4 +26,4 @@ export const PRIMARY_CTA = { label: "Discuss your project", to: "/contact" } as 
 export const TAGLINE = "Custom software built around the way your business works.";
 
 export const COMPANY_DESCRIPTION =
-  "We design and build custom web applications for businesses whose work doesn't fit a generic product, and professional websites for businesses that want to be found.";
+  "We design and build custom web applications for businesses whose work doesn't fit a generic product, and custom-coded websites for businesses that need more than a brochure.";

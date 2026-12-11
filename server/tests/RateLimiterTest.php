@@ -21,7 +21,7 @@ final class RateLimiterTest extends TestCase
 
     public function testAllowsFivePerClientPerHourThenReportsTheWait(): void
     {
-        $limiter = RateLimiter::sends($this->db, 5, 30);
+        $limiter = RateLimiter::sends($this->db, 5, RateLimiter::HOUR, 30);
         for ($i = 0; $i < 5; $i++) {
             self::assertSame(0, $limiter->consume('a', self::T0 + $i * 60));
         }
@@ -34,7 +34,7 @@ final class RateLimiterTest extends TestCase
 
     public function testRejectedAttemptsDoNotExtendTheWindow(): void
     {
-        $limiter = RateLimiter::sends($this->db, 1, 30);
+        $limiter = RateLimiter::sends($this->db, 1, RateLimiter::HOUR, 30);
         self::assertSame(0, $limiter->consume('a', self::T0));
         self::assertGreaterThan(0, $limiter->consume('a', self::T0 + 10));
         self::assertGreaterThan(0, $limiter->consume('a', self::T0 + 20));
@@ -43,7 +43,7 @@ final class RateLimiterTest extends TestCase
 
     public function testCapsTheWholeSitePerDay(): void
     {
-        $limiter = RateLimiter::sends($this->db, 5, 3);
+        $limiter = RateLimiter::sends($this->db, 5, RateLimiter::HOUR, 3);
         self::assertSame(0, $limiter->consume('a', self::T0));
         self::assertSame(0, $limiter->consume('b', self::T0 + 10));
         self::assertSame(0, $limiter->consume('c', self::T0 + 20));
@@ -54,7 +54,7 @@ final class RateLimiterTest extends TestCase
 
     public function testPrunesRowsOlderThanADay(): void
     {
-        $limiter = RateLimiter::sends($this->db, 5, 30);
+        $limiter = RateLimiter::sends($this->db, 5, RateLimiter::HOUR, 30);
         $limiter->consume('a', self::T0);
         $limiter->consume('b', self::T0 + 1000);
         $limiter->consume('c', self::T0 + 86400 + 500);
@@ -66,8 +66,8 @@ final class RateLimiterTest extends TestCase
     {
         $path = tempnam(sys_get_temp_dir(), 'scs-rl-');
         try {
-            RateLimiter::sends(RateLimiter::database($path), 1, 30)->consume('a', self::T0);
-            self::assertGreaterThan(0, RateLimiter::sends(RateLimiter::database($path), 1, 30)->consume('a', self::T0 + 1));
+            RateLimiter::sends(RateLimiter::database($path), 1, RateLimiter::HOUR, 30)->consume('a', self::T0);
+            self::assertGreaterThan(0, RateLimiter::sends(RateLimiter::database($path), 1, RateLimiter::HOUR, 30)->consume('a', self::T0 + 1));
         } finally {
             @unlink($path);
         }
@@ -76,7 +76,7 @@ final class RateLimiterTest extends TestCase
     public function testAttemptsAndSendsAreIndependentBuckets(): void
     {
         $attempts = RateLimiter::attempts($this->db, 2, 600, 300);
-        $sends = RateLimiter::sends($this->db, 5, 30);
+        $sends = RateLimiter::sends($this->db, 5, RateLimiter::HOUR, 30);
 
         self::assertSame(0, $attempts->consume('a', self::T0));
         self::assertSame(0, $attempts->consume('a', self::T0 + 1));

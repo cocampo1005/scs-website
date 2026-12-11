@@ -28,10 +28,10 @@ final class SmtpTransportTest extends TestCase
         }
     }
 
-    private function transport(string $password): SmtpTransport
+    private function transport(string $password, ?string $capture = null): SmtpTransport
     {
         $this->process = proc_open(
-            [PHP_BINARY, __DIR__ . '/fixtures/fake-smtp.php', self::PASSWORD],
+            array_filter([PHP_BINARY, __DIR__ . '/fixtures/fake-smtp.php', self::PASSWORD, $capture]),
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $this->pipes,
         );
@@ -68,6 +68,42 @@ final class SmtpTransportTest extends TestCase
 
         self::assertStringContainsString("AUTH LOGIN\nAUTH-RESULT ok\nMAIL\nRCPT\nDATA\n", $log);
         self::assertStringNotContainsString('AUTH PLAIN', $log);
+    }
+
+    public function testSendsHtmlWithAPlainTextAlternativeAndTheRightHeaders(): void
+    {
+        $capture = (string) tempnam(sys_get_temp_dir(), 'scs-mail-');
+        $html = '<!DOCTYPE html><html><body><p>' . str_repeat('A long paragraph without a single line break. ', 60) . 'Zoë</p></body></html>';
+        try {
+            $this->transport(self::PASSWORD, $capture)->send(new ContactMessage(
+                '[SCS] New Project Inquiry | Custom Software | Zoë Ångström',
+                "NEW PROJECT INQUIRY\nplain text part",
+                'jane@example.com',
+                'Jane Doe',
+                $html,
+            ));
+            $this->serverLog();
+            $data = (string) file_get_contents($capture);
+        } finally {
+            @unlink($capture);
+        }
+
+        self::assertMatchesRegularExpression('~^Content-Type: multipart/alternative;~m', $data);
+        self::assertMatchesRegularExpression('~^Content-Type: text/plain; charset=UTF-8~mi', $data);
+        self::assertMatchesRegularExpression('~^Content-Type: text/html; charset=UTF-8~mi', $data);
+        self::assertStringContainsString('plain text part', $data);
+        // From is the authenticated mailbox, Reply-To the visitor, and nobody else is addressed
+        self::assertMatchesRegularExpression('~^From: Website <christian@example\.com>$~m', $data);
+        self::assertMatchesRegularExpression('~^To: christian@example\.com$~m', $data);
+        self::assertMatchesRegularExpression('~^Reply-To: Jane Doe <jane@example\.com>$~m', $data);
+        self::assertDoesNotMatchRegularExpression('~^(Cc|Bcc|X-Mailer):~mi', $data);
+        // Non-ASCII subjects are encoded, never sent raw
+        self::assertMatchesRegularExpression('~^Subject: .*=\?UTF-8\?[BQ]\?~mi', $data);
+        self::assertStringNotContainsString('Ångström', $data);
+        // However long the HTML's lines are, what goes over the wire stays within SMTP's limit
+        foreach (explode("\n", $data) as $line) {
+            self::assertLessThanOrEqual(998, strlen($line));
+        }
     }
 
     public function testRejectedCredentialsAreReportedWithCodesAndNoSecrets(): void

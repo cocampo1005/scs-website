@@ -2,10 +2,11 @@ import { Link } from "react-router-dom";
 import SEO from "../components/SEO";
 import JsonLd from "../components/JsonLd";
 import HomeHero from "../components/hero/HomeHero";
-import { AppVignette } from "../components/AppVignette";
+import { AppVignette, BlankVignette } from "../components/AppVignette";
 import { ClosingCta } from "../components/ClosingCta";
 import { ProcessTimeline } from "../components/ProcessTimeline";
 import { FeaturedProject } from "../components/work/FeaturedProject";
+import { WebsiteCard } from "../components/work/WebsiteCard";
 import { Bento, TagList, Tile } from "../components/ui/Bento";
 import { ArrowIcon, LinkButton } from "../components/ui/Button";
 import { Container, Eyebrow, Section, SectionHeading } from "../components/ui/Section";
@@ -13,9 +14,9 @@ import { GridBackdrop } from "../components/ui/GridBackdrop";
 import { CONTACT } from "../content/site";
 import { APPLICATION_TYPES, DIFFERENTIATORS, PROCESS, SERVICES } from "../content/services";
 import { mmDesktopScreenshots } from "../content/screenshots";
-import { SOFTWARE_CASES } from "../content/work";
+import { SOFTWARE_CASES, WEBSITE_CASES } from "../content/work";
 import { ORIGIN } from "../constants/seo";
-import { cn } from "../components/ui/cn";
+import { reveal, revealGroup } from "../motion/reveal";
 
 const custom = SERVICES.find((s) => s.id === "custom")!;
 const websites = SERVICES.find((s) => s.id === "websites")!;
@@ -34,9 +35,9 @@ function WhatWeBuild() {
           lead="Every business works differently. Whether you need to organize information, manage appointments, coordinate your team, serve customers or simplify day-to-day operations, we create applications designed around the way you actually work."
         />
         {/* Phones get a compact list; the UI vignettes appear from 640px up */}
-        <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+        <ul ref={revealGroup("drop")} className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
           {APPLICATION_TYPES.map((t, i) => (
-            <li key={t.id} className={cn("group tile flex gap-3.5 p-4 sm:flex-col sm:gap-4 sm:p-5", i === 0 && "tile-feature")}>
+            <li key={t.id} className="group tile flex gap-3.5 p-4 sm:flex-col sm:gap-4 sm:p-5">
               <span aria-hidden="true" className="label mt-1 shrink-0 text-fuchsia sm:hidden">
                 {String(i + 1).padStart(2, "0")}
               </span>
@@ -48,40 +49,55 @@ function WhatWeBuild() {
             </li>
           ))}
         </ul>
-        <div className="tile tile-open flex flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-          <p className="m-0 text-[15px] text-ink-muted sm:text-base">
-            <span className="text-ink">These are possibilities, not a fixed menu.</span> Have something different in mind?
-          </p>
-          <Link to="/contact" className="inline-flex min-h-11 shrink-0 items-center gap-2 font-semibold text-link no-underline hover:text-white">
-            Let's talk about building it <ArrowIcon />
-          </Link>
+        {/* The open slot after the examples: an empty screen for the visitor's own process */}
+        <div ref={reveal("drop")} className="group tile tile-open flex flex-col gap-5 border-dashed p-5 sm:p-6 md:flex-row md:items-center md:gap-8">
+          <BlankVignette className="w-[200px] shrink-0 max-md:hidden lg:w-[236px]" />
+          <div className="flex flex-1 flex-col gap-2">
+            <h3 className="display m-0 text-lg sm:text-xl">Don't see your process here?</h3>
+            <p className="m-0 max-w-[58ch] text-sm leading-relaxed text-ink-muted sm:text-[15px]">
+              These are starting points, not a fixed menu. If the work runs on spreadsheets, paper forms or email threads today, tell us how it gets
+              done and we'll suggest what a first version could look like.
+            </p>
+          </div>
+          <LinkButton to="/contact#form" variant="secondary" className="self-start md:self-center">
+            Describe your process <ArrowIcon />
+          </LinkButton>
         </div>
       </Container>
     </Section>
   );
 }
 
-/** Why Solid Code Solutions: a statement, then four pillars on a rail */
+/**
+ * Who we are and why work with us, just before the closing invitation: who
+ * the company is, with the way to the About page, then four pillars on a rail
+ */
 function WhyUs() {
   return (
     <Section aria-labelledby="why-heading" spacing="tight" className="relative isolate overflow-hidden lg:py-[100px]">
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[radial-gradient(900px_420px_at_20%_30%,rgb(124_58_237/0.2),transparent_70%),radial-gradient(700px_380px_at_85%_80%,rgb(192_38_211/0.14),transparent_70%)]"
+        // Faded at the top and bottom so the light doesn't end in a line where the neighbouring sections begin
+        className="absolute inset-0 -z-10 bg-[radial-gradient(900px_420px_at_20%_30%,rgb(124_58_237/0.2),transparent_70%),radial-gradient(700px_380px_at_85%_80%,rgb(192_38_211/0.14),transparent_70%)] [mask-image:linear-gradient(180deg,transparent,#000_22%,#000_70%,transparent)]"
       />
       <Container className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-        <div className="flex flex-col gap-5 lg:col-span-5 lg:sticky lg:top-28 lg:self-start">
-          <Eyebrow rule>Why Solid Code Solutions</Eyebrow>
+        <div ref={revealGroup("rise")} className="flex flex-col gap-5 lg:col-span-5 lg:sticky lg:top-28 lg:self-start">
+          <Eyebrow rule>About us</Eyebrow>
           <h2 id="why-heading" className="display m-0 text-[30px] leading-[1.06] sm:text-[40px] lg:text-[46px]">
             Your business isn't a template. <span className="text-fuchsia">Your software shouldn't be either.</span>
           </h2>
           <p className="m-0 max-w-[520px] text-base leading-relaxed text-ink-muted md:text-[17px]">
-            We work with you to understand your goals, the people using the system and the details that make your
-            business different. Then we design and develop a solution that fits, with quality, security and long-term
-            usability considered from the beginning.
+            Solid Code Solutions designs and builds custom web applications, and the websites to go with them, for
+            businesses whose work doesn't fit off-the-shelf software. You work directly with the developer who builds
+            your application, from the first conversation to launch and beyond.
           </p>
+          <div className="pt-1">
+            <LinkButton to="/about" variant="secondary">
+              More about us <ArrowIcon />
+            </LinkButton>
+          </div>
         </div>
-        <ol className="relative m-0 flex list-none flex-col p-0 lg:col-span-7">
+        <ol ref={revealGroup("rise")} className="relative m-0 flex list-none flex-col p-0 lg:col-span-7">
           <span aria-hidden="true" className="absolute top-3 bottom-3 left-[21px] w-px bg-[linear-gradient(180deg,transparent,var(--color-focus)_15%,var(--color-violet-strong)_85%,transparent)] opacity-60" />
           {DIFFERENTIATORS.map((d, i) => (
             <li key={d.title} className="group relative flex gap-5 py-5 sm:gap-7 sm:py-7 lg:py-8">
@@ -118,7 +134,7 @@ function ServicesPreview() {
             </Link>
           }
         />
-        <Bento>
+        <Bento ref={revealGroup("drop")}>
           <Tile
             to={`/services#${custom.id}`}
             variant="feature"
@@ -176,7 +192,7 @@ function FeaturedWork() {
           id="work-heading"
           eyebrow="Featured software projects"
           title="Real systems, solving real business problems."
-          lead="Two custom applications in daily use. Each started with a process that generic tools couldn't handle."
+          lead="Custom applications in daily use: two built for clients and one we run our own business on. Each started with a process that generic tools couldn't handle."
           action={
             <Link to="/work" className="inline-flex min-h-11 items-center gap-2 font-semibold text-link no-underline hover:text-white">
               All case studies <ArrowIcon />
@@ -187,6 +203,23 @@ function FeaturedWork() {
           {SOFTWARE_CASES.map((c, i) => (
             <FeaturedProject key={c.slug} study={c} index={i} reverse={i % 2 === 1} />
           ))}
+        </div>
+        {/* The secondary service, after the flagship software: smaller cards, same pattern as /work */}
+        <div className="flex flex-col gap-5 pt-4 lg:pt-8">
+          <div ref={revealGroup("rise")} className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between md:gap-10">
+            <div className="flex max-w-[640px] flex-col gap-2">
+              <Eyebrow tone="subtle">Custom-coded websites</Eyebrow>
+              <h3 className="display m-0 text-[22px] sm:text-[26px]">Websites with real functionality built in.</h3>
+            </div>
+            <Link to="/work#websites" className="inline-flex min-h-11 shrink-0 items-center gap-2 font-semibold text-link no-underline hover:text-white">
+              All website work <ArrowIcon />
+            </Link>
+          </div>
+          <Bento ref={revealGroup("drop")}>
+            {WEBSITE_CASES.map((c) => (
+              <WebsiteCard key={c.slug} study={c} />
+            ))}
+          </Bento>
         </div>
         <div className="flex justify-center lg:hidden">
           <LinkButton to="/work" variant="secondary">
@@ -203,7 +236,7 @@ export default function Home() {
     <>
       <SEO
         title="Custom Software Development"
-        description="Solid Code Solutions designs and builds custom software for businesses: records systems, scheduling and booking, portals, finance and admin tools, dashboards and the professional websites to go with them."
+        description="Solid Code Solutions designs and builds custom software for businesses: records systems, scheduling and booking, portals, finance and admin tools, dashboards and the custom-coded websites to go with them."
         path="/"
       >
         <JsonLd
@@ -217,7 +250,7 @@ export default function Home() {
             email: CONTACT.email,
             telephone: CONTACT.phoneE164,
             description:
-              "Custom software development for businesses: purpose-built web applications designed around each client's processes, plus professional business websites.",
+              "Custom software development for businesses: purpose-built web applications designed around each client's processes, plus custom-coded business websites.",
             areaServed: "US",
             knowsLanguage: ["en", "es"],
             makesOffer: SERVICES.map((s) => ({
@@ -227,12 +260,14 @@ export default function Home() {
           }}
         />
       </SEO>
+      {/* What we do, what it can look like, proof, how a project runs, then who
+          you would be working with, right before the invitation */}
       <HomeHero />
-      <WhatWeBuild />
-      <WhyUs />
       <ServicesPreview />
-      <HowWeWork />
+      <WhatWeBuild />
       <FeaturedWork />
+      <HowWeWork />
+      <WhyUs />
       <ClosingCta />
     </>
   );

@@ -81,7 +81,7 @@ export function Accordion({
                 )}
               >
                 <div className="overflow-hidden">
-                  <p className="m-0 px-5 pb-5 text-[15px] leading-relaxed text-ink-muted sm:px-6">{item.a}</p>
+                  <p className="faq-answer m-0 px-5 pb-5 text-[15px] leading-relaxed text-ink-muted sm:px-6">{item.a}</p>
                 </div>
               </div>
             </div>

@@ -4,19 +4,39 @@ declare(strict_types=1);
 
 namespace Scs\Contact;
 
-use Scs\Contact\Mail\ContactMessage;
 use Scs\Contact\Mail\FileTransport;
+use Scs\Contact\Mail\InquiryEmail;
 use Scs\Contact\Mail\MailFailure;
 use Scs\Contact\Mail\MailTransport;
 use Scs\Contact\Mail\SmtpTransport;
+use Scs\Contact\Mail\Template\EmailKit;
+use Scs\Contact\Mail\Template\EmailTheme;
+use Scs\Contact\Spam\SolicitationClassifier;
+use Scs\Contact\Spam\SpamRules;
+use Scs\Contact\Turnstile\SiteverifyClient;
+use Scs\Contact\Turnstile\TurnstileResult;
+use Scs\Contact\Turnstile\TurnstileVerifier;
 
 /**
  * POST /api/contact. Checks run in this order; the first failure answers:
  * method → attempt limit → content type → size → origin → JSON →
- * honeypot/timing → validation → spam heuristics → send limit → send.
+ * validation → Turnstile → duplicate → send limits (connection, sender) → send.
+ *
+ * Everything up to and including Turnstile is security validation and
+ * rejects the request. The origin check is defence in depth against other
+ * sites posting from a visitor's browser, not authentication: any script can
+ * send any Origin header, which is what Turnstile is for.
+ *
+ * Spam scoring is different: it never rejects, it only decides which subject
+ * tag and template variant the delivered email gets. The hidden honeypot
+ * field and the fill time feed it as signals rather than deciding on their
+ * own, so a person whose browser autofilled the hidden field, or who pasted
+ * a prepared message, still reaches the inbox (labelled for review).
+ *
  * The attempt limit counts every POST, so invalid or abusive requests are
- * capped too; the send limit protects the mailbox.
- * Response shapes are documented in docs/contact-smtp-plan.md.
+ * capped too; the send limits protect the mailbox, per connection and per
+ * sender address (people behind one shared IP don't use up each other's).
+ * Response shapes are documented in docs/contact-security.md.
  */
 final class ContactHandler
 {
@@ -24,8 +44,13 @@ final class ContactHandler
         private readonly Config $config,
         private readonly RateLimiter $attempts,
         private readonly RateLimiter $sends,
+        private readonly RateLimiter $senders,
         private readonly MailTransport $transport,
         private readonly ContactLog $log,
+        private readonly TurnstileVerifier $turnstile,
+        private readonly SolicitationClassifier $classifier,
+        private readonly SubmissionHistory $history,
+        private readonly InquiryEmail $email,
     ) {
     }
 
@@ -44,9 +69,24 @@ final class ContactHandler
         return new self(
             $config,
             RateLimiter::attempts($db, $config->attemptsPerClient, $config->attemptsWindow, $config->attemptsSitePerHour),
-            RateLimiter::sends($db, $config->perClientPerHour, $config->sitePerDay),
+            RateLimiter::sends($db, $config->sendsPerClient, $config->sendsWindow, $config->sitePerDay),
+            RateLimiter::senders($db, $config->sendsPerEmail, $config->sendsEmailWindow),
             $transport,
             $log,
+            new SiteverifyClient(
+                $config->turnstileSecret,
+                $config->turnstileHostnames,
+                $config->turnstileAction,
+                timeout: $config->turnstileTimeout,
+            ),
+            new SolicitationClassifier(SpamRules::fromConfig($config->spam)),
+            new SubmissionHistory($db, $config->ipSalt, $config->historyDays * RateLimiter::DAY),
+            new InquiryEmail(
+                new EmailKit(EmailTheme::solidCodeSolutions($config->siteUrl)),
+                $config->timezone,
+                $config->subjectPrefix,
+                $config->subjectTag,
+            ),
         );
     }
 
@@ -87,48 +127,71 @@ final class ContactHandler
             return Response::error(400, 'bad_request');
         }
 
-        // Bots get the same answer as a real send and learn nothing
-        $elapsed = $data['elapsedMs'] ?? null;
-        if (!empty($data['website']) || (is_int($elapsed) && $elapsed < $this->config->minFillMs)) {
-            $log('trap', !empty($data['website']) ? 'honeypot' : 'too_fast');
-            return Response::ok();
-        }
-
         $submission = ContactSubmission::fromInput($data);
-        $validator = new ContactValidator($this->config->maxLinks, $this->config->blockedTerms);
-
-        $fields = $validator->validate($submission);
+        $fields = (new ContactValidator())->validate($submission);
         if ($fields !== []) {
             $log('invalid', implode(',', array_keys($fields)));
             return Response::error(422, 'validation', ['fields' => $fields]);
         }
 
-        $flag = $validator->screen($submission);
-        if ($flag !== []) {
-            $log('screened', $flag['reason']);
-            return Response::error(422, 'validation', ['fields' => ['message' => $flag['message']]]);
+        // Nothing below runs without a token Cloudflare vouches for. If
+        // Cloudflare can't be asked, nobody is let through.
+        $token = is_string($data['turnstileToken'] ?? null) ? $data['turnstileToken'] : '';
+        $check = $this->turnstile->verify($token, $request->clientIp);
+        if ($check->status === TurnstileResult::UNAVAILABLE) {
+            $log('turnstile_unavailable', $check->reason);
+            return Response::error(503, 'unavailable');
+        }
+        if (!$check->isPassed()) {
+            $log('turnstile_failed', $check->reason);
+            return Response::error(403, 'verification');
         }
 
-        $wait = $this->sends->consume($client, $now);
-        if ($wait > 0) {
-            $log('rate_limited');
-            return self::rateLimited($wait);
+        // Behaviour signals: scored, never decisive on their own (see the class comment)
+        $trap = $data['website'] ?? '';
+        $elapsed = $data['elapsedMs'] ?? null;
+        $seen = $this->history->signals($submission, $now);
+        $verdict = $this->classifier->classify(
+            $submission,
+            $seen['otherSenders'],
+            $seen['senderRecent'],
+            honeypot: is_string($trap) ? trim($trap) !== '' : !empty($trap),
+            tooFast: (is_int($elapsed) || is_float($elapsed)) && $elapsed >= 0 && $elapsed < $this->config->minFillMs,
+        );
+
+        // The same message from the same sender was already delivered: say so
+        // again without sending it twice (a double click, a retry, a resend)
+        $claim = $this->history->claim($submission, $now, $this->config->duplicateWindow);
+        if ($claim === null) {
+            $log('duplicate');
+            return Response::ok();
         }
 
+        // Per connection, then per sender address (a keyed hash, never the address)
+        $sender = hash_hmac('sha256', mb_strtolower($submission->email), $this->config->ipSalt);
+        foreach (['rate_limited' => [$this->sends, $client], 'sender_limited' => [$this->senders, $sender]] as $outcome => [$limiter, $key]) {
+            $wait = $limiter->consume($key, $now);
+            if ($wait > 0) {
+                $this->history->release($claim);
+                $log($outcome);
+                return self::rateLimited($wait);
+            }
+        }
+
+        $inquiry = new Inquiry($submission, $verdict, $check, Inquiry::newReference($now, $this->config->subjectTag), $now, $origin);
         try {
-            $this->transport->send(ContactMessage::compose(
-                $submission,
-                $origin,
-                $now,
-                $this->config->timezone,
-                $this->config->subjectPrefix,
-            ));
+            $this->transport->send($this->email->compose($inquiry));
         } catch (MailFailure $e) {
+            // Not delivered, so the visitor's retry must not count as a duplicate
+            $this->history->release($claim);
             $log('send_failed', $e->getMessage());
             return Response::error(503, 'unavailable');
         }
 
-        $log('sent');
+        $detail = "ref:{$inquiry->reference},score:{$verdict->score}";
+        $verdict->isSuspected()
+            ? $log('sent_flagged', $detail . ',rules:' . implode('.', $verdict->indicatorIds()))
+            : $log('sent', $detail);
         return Response::ok();
     }
 

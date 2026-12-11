@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { INQUIRY_SERVICE_IDS } from "../content/contactForm";
 import { isEmail, validateContact, validatePhone } from "./contactValidation";
 
 const valid = {
   name: "Jane Rivera",
   email: "jane@company.com",
   message: "We schedule intake over text messages.",
+  service: "internal-tools",
+  confirm: true,
 };
 
 describe("validatePhone", () => {
@@ -44,7 +47,30 @@ describe("validateContact", () => {
       message: "short",
       phone: { digits: "1954", dialCode: "1" },
     });
-    expect(Object.keys(errors).sort()).toEqual(["email", "message", "name", "phone"]);
+    expect(Object.keys(errors).sort()).toEqual(["confirm", "email", "message", "name", "phone", "service"]);
+  });
+
+  it("requires one of the listed services", () => {
+    for (const id of INQUIRY_SERVICE_IDS) expect(validateContact({ ...valid, service: id })).toEqual({});
+    expect(validateContact({ ...valid, service: "" }).service).toBe("Please choose what you need help with.");
+    expect(validateContact({ ...valid, service: "seo-services" }).service).toBeDefined();
+  });
+
+  it("requires the confirmation to be ticked", () => {
+    expect(validateContact({ ...valid, confirm: false }).confirm).toBe("Please confirm that your message is about our services.");
+    expect(validateContact({ ...valid, confirm: "true" }).confirm).toBeDefined();
+  });
+
+  it("keeps the company optional, bounded and on one line", () => {
+    expect(validateContact({ ...valid, company: "" })).toEqual({});
+    expect(validateContact({ ...valid, company: "é".repeat(120) })).toEqual({});
+    expect(validateContact({ ...valid, company: "a".repeat(121) }).company).toMatch(/under 120/);
+    expect(validateContact({ ...valid, company: "Acme\nBcc: x@y.com" }).company).toBeDefined();
+  });
+
+  it("accepts personal email addresses and leaves the phone optional", () => {
+    expect(validateContact({ ...valid, email: "sam.lee+work@gmail.com" })).toEqual({});
+    expect(validateContact({ ...valid, phone: { digits: "1", dialCode: "1" } })).toEqual({});
   });
 
   it("checks email format", () => {

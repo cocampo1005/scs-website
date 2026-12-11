@@ -1,24 +1,20 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-// A stored cookie choice keeps the consent banner out of these tests (it has
-// its own spec). Rejected by default: nothing from Google loads.
-const consentRecord = (advertising) =>
-  JSON.stringify({
-    version: 1,
-    decidedAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-    advertising,
-    method: advertising ? "accept_all" : "reject_all",
-    gpc: false,
-  });
+import { blockTurnstile, stubTurnstile } from "./turnstile.js";
+
+// The contact page's security check is a stand-in here (e2e/turnstile.js);
+// Cloudflare's own iframe is theirs to audit.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((record) => localStorage.setItem("scs:consent", record), consentRecord(false));
+  await stubTurnstile(page);
 });
+
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
+const blocking = (results) => results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.help}`);
 
 // Accessibility audit of every page with axe-core. Serious and critical
 // violations fail the run; the rest are printed for review.
-const PAGES = ["/", "/services", "/work", "/work/street-cat-clinic", "/work/meowmax", "/about", "/contact", "/privacy", "/terms", "/no-such-page"];
+const PAGES = ["/", "/services", "/work", "/work/street-cat-clinic", "/work/meowmax", "/work/solidbooks", "/about", "/contact", "/privacy", "/terms", "/no-such-page"];
 
 for (const path of PAGES) {
   test(`axe finds no serious or critical issues on ${path}`, async ({ page }) => {
@@ -36,14 +32,19 @@ for (const path of PAGES) {
   });
 }
 
-test("the cookie banner and settings dialog pass axe", async ({ page }) => {
-  await page.addInitScript(() => localStorage.removeItem("scs:consent"));
-  await page.goto("/");
-  await expect(page.getByRole("dialog", { name: "Your privacy choices" })).toBeVisible();
-  let results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).analyze();
-  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
-  await page.getByRole("button", { name: "Customize" }).click();
-  await expect(page.getByRole("dialog", { name: "Choose what this site may store" })).toBeVisible();
-  results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).analyze();
-  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+test("the contact form's error states pass axe", async ({ page }) => {
+  await page.goto("/contact");
+  await page.getByRole("button", { name: "Send inquiry" }).click();
+  await expect(page.getByText("Please choose what you need help with.")).toBeVisible();
+  await expect(page.getByText("Please confirm that your message is about our services.")).toBeVisible();
+  expect(blocking(await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())).toEqual([]);
+});
+
+test("the contact form passes axe when the security check cannot load", async ({ page }) => {
+  await page.unroute("https://challenges.cloudflare.com/**");
+  await blockTurnstile(page);
+  await page.goto("/contact");
+  await expect(page.getByText(/The security check couldn't load/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(blocking(await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())).toEqual([]);
 });

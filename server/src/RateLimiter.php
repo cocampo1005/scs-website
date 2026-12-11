@@ -47,12 +47,24 @@ final class RateLimiter
         return new PDO('sqlite:' . $path);
     }
 
-    /** Messages handed to the mail transport. */
-    public static function sends(PDO $db, int $perClientPerHour, int $sitePerDay): self
+    /** Messages handed to the mail transport, per connection and site-wide. */
+    public static function sends(PDO $db, int $perClient, int $clientWindow, int $sitePerDay): self
     {
         return new self($db, 'sends', [
-            ['scope' => 'client', 'limit' => $perClientPerHour, 'window' => self::HOUR],
+            ['scope' => 'client', 'limit' => $perClient, 'window' => $clientWindow],
             ['scope' => 'site', 'limit' => $sitePerDay, 'window' => self::DAY],
+        ]);
+    }
+
+    /**
+     * Messages handed to the mail transport per sender address (the "client"
+     * is a keyed hash of the email). Unlike the IP limit, people behind one
+     * shared office or carrier address don't use up each other's allowance.
+     */
+    public static function senders(PDO $db, int $perSender, int $window): self
+    {
+        return new self($db, 'senders', [
+            ['scope' => 'client', 'limit' => $perSender, 'window' => $window],
         ]);
     }
 

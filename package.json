@@ -8,6 +8,8 @@
     "dev:api": "node scripts/dev-api.mjs",
     "build": "vite build",
     "build:release": "node scripts/check-release.mjs && vite build",
+    "build:e2e": "vite build --mode e2e --outDir dist-e2e",
+    "email:preview": "php server/tools/preview-emails.php",
     "package:release": "node scripts/package-release.mjs",
     "lint": "eslint .",
     "preview": "vite preview",

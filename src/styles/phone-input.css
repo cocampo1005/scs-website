@@ -7,7 +7,17 @@
 .scs-phone .flag-dropdown {
   background: rgba(255, 255, 255, 0.06) !important; /* no white */
   border-right: 0 !important;
-  border-radius: 7px 0 0 7px !important;
+  /* The same corner as every other field, so the button and its border share one curve */
+  border-radius: var(--radius-control) 0 0 var(--radius-control) !important;
+}
+/* The fill sits 1px inside the border, so its corner is 1px smaller: the two
+   curves then run parallel instead of the fill cutting across the border */
+.scs-phone .selected-flag,
+.scs-phone .selected-flag:hover,
+.scs-phone .selected-flag:focus,
+.scs-phone .selected-flag:active,
+.scs-phone .flag-dropdown.open .selected-flag {
+  border-radius: calc(var(--radius-control) - 1px) 0 0 calc(var(--radius-control) - 1px) !important;
 }
 /* Prevent white flash when active / dropdown open */
 .scs-phone .flag-dropdown.open,
@@ -16,7 +26,6 @@
   background: rgba(217, 70, 239, 0.25) !important; /* fuchsia tint */
   box-shadow: inset 0 0 0 1px rgba(217, 70, 239, 0.4) !important;
   color: #fff !important;
-  border-radius: 7px 0 0 7px !important;
 }
 .scs-phone .selected-flag {
   padding: 0 2rem 0 0.75rem !important; /* more right padding */
@@ -36,7 +45,6 @@
 .scs-phone .selected-flag:hover {
   background: rgba(217, 70, 239, 0.18) !important; /* fuchsia tint */
   box-shadow: inset 0 0 0 1px rgba(217, 70, 239, 0.35);
-  border-radius: 7px 0 0 7px !important;
 }
 
 /* ---- Input (right) ---- */

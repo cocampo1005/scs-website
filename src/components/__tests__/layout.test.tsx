@@ -6,19 +6,10 @@ import { describe, expect, it } from "vitest";
 import SiteHeader from "../layout/SiteHeader";
 import SiteFooter from "../layout/SiteFooter";
 import Privacy from "../../pages/Privacy";
+import Terms from "../../pages/Terms";
 import { Accordion } from "../ui/Accordion";
-import { ConsentProvider } from "../../consent/ConsentProvider";
-import { writeConsent } from "../../consent/consent";
 
-const inRouter = (ui: ReactElement, url = "/") => {
-  // A stored choice keeps the cookie banner out of these layout tests
-  writeConsent({ advertising: false }, "reject_all");
-  return render(
-    <MemoryRouter initialEntries={[url]}>
-      <ConsentProvider>{ui}</ConsentProvider>
-    </MemoryRouter>,
-  );
-};
+const inRouter = (ui: ReactElement, url = "/") => render(<MemoryRouter initialEntries={[url]}>{ui}</MemoryRouter>);
 
 describe("SiteHeader", () => {
   it("marks the current section and links the primary CTA to contact", () => {
@@ -60,7 +51,8 @@ describe("SiteFooter", () => {
     expect(document.querySelector('a[href="/services#automation"]')).toBeNull();
     expect(screen.getByRole("link", { name: /Privacy Policy/ })).toHaveAttribute("href", "/privacy");
     expect(screen.getByRole("link", { name: /Terms/ })).toHaveAttribute("href", "/terms");
-    expect(screen.getByRole("button", { name: "Cookie settings" })).toBeInTheDocument();
+    // No optional cookies are left to configure
+    expect(screen.queryByRole("button", { name: /cookie/i })).toBeNull();
   });
 
   it("gives the email and a plain phone number, not WhatsApp", () => {
@@ -105,16 +97,49 @@ describe("Accordion", () => {
 });
 
 describe("Privacy page", () => {
-  it("discloses the contact form processor, every stored item, consent and Google Ads, with a fixed date", () => {
+  it("discloses how the contact form is processed, protected and filtered, with a fixed date", () => {
     inRouter(<Privacy />);
-    expect(screen.getByText(/Last updated/)).toHaveTextContent("November 2, 2026");
-    expect(screen.getByText(/processed on our own web server/)).toHaveTextContent("Hostinger");
+    expect(screen.getByText(/Last updated/)).toHaveTextContent("December 10, 2026");
+    // What is collected, why, and that it isn't a marketing sign-up
+    expect(screen.getByText(/When you use the contact form, we collect/)).toHaveTextContent("your company or organization and a phone number");
+    expect(screen.getByText(/When you use the contact form, we collect/)).toHaveTextContent("Please don’t include passwords");
+    expect(screen.getByText(/to respond to your inquiry and to follow up/)).toBeInTheDocument();
+    expect(screen.getByText(/does not sign you up for a newsletter or any marketing list/)).toBeInTheDocument();
     expect(screen.queryByText(/EmailJS|does not store information in your browser/)).toBeNull();
-    expect(screen.getByText(/deletes these records within 24/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Google Ads/ })).toBeInTheDocument();
-    for (const name of [/^scs:consent/, /^scs:hero-solved/, /^_gcl_au/]) expect(screen.getByRole("cell", { name })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Your consent choices" })).toBeInTheDocument();
-    expect(screen.getByText(/signal, we treat it as a request not to sell or share/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cookie settings" })).toBeInTheDocument();
+
+    // Where the message goes and who stores it: no claim that providers never hold it
+    const delivery = screen.getByText(/The form is processed on our web server/);
+    for (const part of ["hosted by Hostinger", "(SMTP)", "Google (Gmail)", "so Google also stores it"]) expect(delivery).toHaveTextContent(part);
+    for (const provider of ["Hostinger:", "Google (Gmail):", "Cloudflare:"]) {
+      expect(screen.getByText((_, el) => el?.tagName === "LI" && Boolean(el.textContent?.startsWith(provider)))).toBeInTheDocument();
+    }
+
+    // Spam prevention, disclosed accurately
+    expect(screen.getByRole("heading", { name: "Security check (Cloudflare Turnstile)" })).toBeInTheDocument();
+    expect(screen.getByText(/It is loaded only on the contact page/)).toHaveTextContent("We do not send Cloudflare your name, email address or message.");
+    expect(screen.getByRole("link", { name: "Turnstile Privacy Addendum" })).toHaveAttribute("href", "https://developers.cloudflare.com/turnstile/reference/turnstile-privacy-addendum/");
+    expect(screen.getByText(/one connection and from one email address/)).toHaveTextContent("deleted automatically once they are older than that, the next time the form is used");
+    expect(screen.getByText(/checked on our own server against a fixed set of rules/)).toHaveTextContent("No message is discarded because of this check alone.");
+    expect(screen.getByText(/To make a privacy request/)).toHaveTextContent("delete an inquiry");
+    for (const name of [/^scs:hero-solved/, /^Cloudflare Turnstile/]) expect(screen.getByRole("cell", { name })).toBeInTheDocument();
+  });
+
+  it("no longer describes Google Ads or a cookie notice as something the site runs", () => {
+    inRouter(<Privacy />);
+    expect(screen.getByText(/We no longer use Google Ads/)).toHaveTextContent("The site loads nothing from Google.");
+    expect(screen.queryByRole("heading", { name: /Google Ads|consent/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /cookie/i })).toBeNull();
+    expect(screen.queryByText(/_gcl_au|gtag|Consent Mode|scs:consent|Accept all/)).toBeNull();
+    expect(screen.getByText(/We do not sell or share/)).toHaveTextContent("Global Privacy Control");
+  });
+});
+
+describe("Terms page", () => {
+  it("restricts the contact form to genuine inquiries, with a fixed date", () => {
+    inRouter(<Terms />);
+    expect(screen.getByText(/Last updated/)).toHaveTextContent("December 10, 2026");
+    expect(screen.getByRole("heading", { name: "Contact Form and Unsolicited Messages" })).toBeInTheDocument();
+    expect(screen.getByText(/You agree not to use it to send unsolicited commercial messages/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 });

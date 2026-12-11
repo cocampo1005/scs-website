@@ -4,8 +4,9 @@ import { ArrowUp, ArrowUpRight, Facebook, Instagram, Linkedin, Mail, Phone } fro
 import { XLogoIcon } from "@phosphor-icons/react";
 import { COMPANY_DESCRIPTION, CONTACT, PRIMARY_NAV, SOCIAL_LINKS } from "../../content/site";
 import { SERVICES } from "../../content/services";
-import logo from "../../assets/logos/scs-logo-cube.svg";
-import { useConsent } from "../../consent/useConsent";
+import { LogoMark } from "../LogoMark";
+import { playLogo } from "../../motion/logo";
+import logoMark from "../../assets/logos/scs-logo-cube-simple.svg";
 
 const SOCIAL_ICONS: Record<(typeof SOCIAL_LINKS)[number]["label"], ComponentType<{ className?: string; "aria-hidden"?: boolean }>> = {
   LinkedIn: Linkedin,
@@ -28,7 +29,6 @@ function Column({ label, children }: { label: string; children: ReactNode }) {
 export default function SiteFooter() {
   const year = new Date().getFullYear();
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
-  const { openSettings } = useConsent();
 
   return (
     <footer className="relative isolate overflow-hidden">
@@ -44,14 +44,14 @@ export default function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-12 md:gap-8 lg:gap-12">
           {/* Brand */}
           <div className="flex flex-col gap-5 md:col-span-5">
-            <Link to="/" className="group inline-flex w-fit items-center gap-3 no-underline" aria-label="Solid Code Solutions, home">
-              <img
-                src={logo}
-                alt=""
-                width="56"
-                height="56"
-                className="size-12 drop-shadow-[0_0_14px_rgb(217_70_239/0.35)] transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none lg:size-14"
-              />
+            <Link
+              to="/"
+              className="inline-flex w-fit items-center gap-3 no-underline"
+              aria-label="Solid Code Solutions, home"
+              onPointerEnter={playLogo}
+              onFocus={playLogo}
+            >
+              <LogoMark className="size-12 drop-shadow-[0_0_14px_rgb(217_70_239/0.35)] lg:size-14" />
               <span className="font-logo text-2xl font-bold leading-none text-ink lg:text-[28px]">Solid Code Solutions</span>
             </Link>
             <p className="m-0 max-w-[440px] text-[15px] leading-relaxed text-ink-muted">{COMPANY_DESCRIPTION}</p>
@@ -95,7 +95,7 @@ export default function SiteFooter() {
               {SERVICES.map((s) => (
                 <li key={s.id}>
                   <Link className={linkClass} to={`/services#${s.id}`}>
-                    {s.id === "custom" ? "Custom software" : "Business websites"}
+                    {s.id === "custom" ? "Custom software" : "Custom websites"}
                   </Link>
                 </li>
               ))}
@@ -131,8 +131,9 @@ export default function SiteFooter() {
                   </span>
                 </li>
               </ul>
-              <p className="m-0 mt-1 flex items-center gap-2.5 text-sm italic text-ink-subtle">
-                <img src={logo} alt="" width="16" height="16" className="size-4 opacity-70" />
+              {/* Same 32px slot and 12px gap as the icons above, so the three rows line up */}
+              <p className="m-0 flex items-center gap-3 text-sm italic text-ink-subtle">
+                <img src={logoMark} alt="" width="32" height="32" className="size-8 shrink-0" />
                 Building solid solutions that fit
               </p>
             </div>
@@ -151,13 +152,6 @@ export default function SiteFooter() {
             <Link to="/terms" className="inline-flex min-h-9 items-center gap-1 text-ink-soft no-underline hover:text-white">
               Terms <ArrowUpRight className="size-3.5" aria-hidden />
             </Link>
-            <button
-              type="button"
-              onClick={openSettings}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-sans text-sm text-ink-soft hover:text-white"
-            >
-              Cookie settings
-            </button>
             <button
               type="button"
               onClick={scrollToTop}

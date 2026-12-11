@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Scs\Contact\ContactSubmission;
 use Scs\Contact\ContactValidator;
+use Scs\Contact\Services;
 
 final class ContactValidatorTest extends TestCase
 {
@@ -15,6 +16,8 @@ final class ContactValidatorTest extends TestCase
         'name' => 'Jane Doe',
         'email' => 'jane@example.com',
         'message' => 'We need a new booking site for our clinic.',
+        'service' => 'custom-software',
+        'confirm' => true,
     ];
 
     /** @param array<string, mixed> $overrides */
@@ -122,23 +125,44 @@ final class ContactValidatorTest extends TestCase
         self::assertSame("Line one\nLine two\tend", $s->message);
     }
 
-    public function testScreensMessagesWithTooManyLinks(): void
+    public function testRequiresAKnownService(): void
     {
-        $v = new ContactValidator(maxLinks: 3);
-        $three = 'See https://a.example, http://b.example and www.c.example please';
-        self::assertSame([], $v->screen(ContactSubmission::fromInput(['message' => $three] + self::VALID)));
-
-        $four = $three . ' and https://d.example';
-        $flag = $v->screen(ContactSubmission::fromInput(['message' => $four] + self::VALID));
-        self::assertSame('links', $flag['reason']);
-        self::assertSame('Please include no more than 3 links.', $flag['message']);
+        foreach (Services::ids() as $id) {
+            self::assertSame([], self::errors(['service' => $id]), $id);
+        }
+        foreach (['', 'seo-services', 'Custom-Software', ['custom-software'], null] as $bad) {
+            self::assertSame(['service' => 'Please choose what you need help with.'], self::errors(['service' => $bad]));
+        }
     }
 
-    public function testScreensBlockedTermsCaseInsensitively(): void
+    public function testRequiresTheConfirmationToBeExactlyTrue(): void
     {
-        $v = new ContactValidator(blockedTerms: ['backlinks']);
-        $flag = $v->screen(ContactSubmission::fromInput(['message' => 'Cheap BACKLINKS for your site'] + self::VALID));
-        self::assertSame('blocked_term', $flag['reason']);
-        self::assertSame([], $v->screen(ContactSubmission::fromInput(self::VALID)));
+        foreach ([false, null, 'true', 'on', 1, ['x']] as $bad) {
+            self::assertSame(
+                ['confirm' => 'Please confirm that your message is about our services.'],
+                self::errors(['confirm' => $bad]),
+            );
+        }
+    }
+
+    public function testCompanyIsAnOptionalBoundedSingleLine(): void
+    {
+        self::assertSame([], self::errors(['company' => '']));
+        self::assertSame([], self::errors(['company' => str_repeat('é', 120)]));
+        self::assertSame(
+            ['company' => 'Please keep the company name under 120 characters.'],
+            self::errors(['company' => str_repeat('a', 121)]),
+        );
+        self::assertSame(['company'], array_keys(self::errors(['company' => "Acme\r\nBcc: x@example.com"])));
+        self::assertSame([], self::errors(['company' => ['x']]), 'non-strings count as empty');
+        // Fields the form doesn't have are ignored, not stored or emailed
+        self::assertSame([], self::errors(['tools' => str_repeat('a', 5000), 'anything' => ['else']]));
+    }
+
+    public function testAcceptsPersonalEmailAddresses(): void
+    {
+        foreach (['sam.lee@gmail.com', 'priya_r+work@yahoo.co.in', 'o.connor@proton.me', 'jürgen@müller.example'] as $email) {
+            self::assertSame($email === 'jürgen@müller.example', isset(self::errors(['email' => $email])['email']), $email);
+        }
     }
 }

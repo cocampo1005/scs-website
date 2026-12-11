@@ -1,4 +1,5 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { revealGroup } from "../../motion/reveal";
 import { cn } from "./cn";
 
 /** Page width with the 16 / 24 / 64 px gutters */
@@ -51,7 +52,7 @@ export function Eyebrow({
         className,
       )}
     >
-      {rule && <span aria-hidden="true" className="h-px w-7 bg-current" />}
+      {rule && <span aria-hidden="true" className="eyebrow-rule h-px w-7 bg-current" />}
       {children}
     </Tag>
   );
@@ -72,7 +73,8 @@ type SectionHeadingProps = {
 export function SectionHeading({ eyebrow, title, lead, action, id, as: H = "h2", className, size = "lg" }: SectionHeadingProps) {
   return (
     <div className={cn("flex flex-col gap-6 md:flex-row md:items-end md:justify-between md:gap-10", className)}>
-      <div className="flex max-w-[760px] flex-col gap-3.5">
+      {/* Eyebrow, title and lead rise one after another */}
+      <div ref={revealGroup("rise")} className="flex max-w-[760px] flex-col gap-3.5">
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <H
           id={id}

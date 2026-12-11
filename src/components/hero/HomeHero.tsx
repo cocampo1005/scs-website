@@ -7,6 +7,7 @@ import SceneBoundary from "../SceneBoundary";
 import { ArrowIcon, LinkButton } from "../ui/Button";
 import { Container, Eyebrow } from "../ui/Section";
 import { cn } from "../ui/cn";
+import { BlockField, type BlockFieldHandle } from "../BlockField";
 import { CircuitLayer } from "./CircuitLayer";
 import { HeroSpotlight } from "./HeroSpotlight";
 import { useMediaQuery } from "../../hooks/useSolidPuzzle";
@@ -72,6 +73,14 @@ function PuzzlePoster() {
   );
 }
 
+// Pieces are drawn faint behind the copy (left column from 1024px, the top of
+// the hero below it) and at full strength around the stage
+function heroFade(x: number, y: number, width: number, height: number) {
+  const t = width >= 1024 ? x / width : y / height;
+  const [from, to] = width >= 1024 ? [0.38, 0.6] : [0.42, 0.62];
+  return 0.22 + 0.78 * Math.min(1, Math.max(0, (t - from) / (to - from)));
+}
+
 const CAPABILITIES = ["Operations platforms", "Scheduling & booking", "Portals & dashboards", "Finance & admin tools"] as const;
 
 export default function HomeHero() {
@@ -84,6 +93,19 @@ export default function HomeHero() {
   const solved = state.solved || !sceneAvailable;
   // Grid cell size (.grid-motif): 56px from 640px up, 40px on phones
   const cell = useMediaQuery("(min-width: 640px)") ? 56 : 40;
+  const origin = stage ? { x: stage.originX, y: stage.originY } : null;
+  const blocks = useRef<BlockFieldHandle>(null);
+
+  // The solve sends rings of pieces out across the grid from the cube. The
+  // canvas starts with the solve, so the burst waits a frame for it to run.
+  const { circuit } = state;
+  useEffect(() => {
+    if (circuit !== "playing" || !origin) return;
+    const id = requestAnimationFrame(() => blocks.current?.ripple(origin.x, origin.y));
+    return () => cancelAnimationFrame(id);
+    // Only the start of the sequence matters, not later re-measures of the stage
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [circuit]);
 
   return (
     <section
@@ -91,24 +113,39 @@ export default function HomeHero() {
       aria-labelledby="hero-heading"
       className="relative isolate flex flex-col overflow-hidden pt-16 lg:min-h-[max(760px,min(100svh,900px))] lg:pt-[84px]"
     >
-      {/* Ambient light, the engineering grid and the circuit, all behind the canvas */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-20 bg-[radial-gradient(760px_560px_at_74%_56%,rgb(139_92_246/0.26),transparent_70%),radial-gradient(520px_360px_at_82%_78%,rgb(232_121_249/0.16),transparent_70%),radial-gradient(900px_500px_at_10%_0%,rgb(124_58_237/0.1),transparent_70%)] max-lg:bg-[radial-gradient(320px_300px_at_50%_70%,rgb(139_92_246/0.3),transparent_70%),radial-gradient(600px_400px_at_50%_0%,rgb(124_58_237/0.12),transparent_70%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="grid-motif absolute inset-0 -z-20 [mask-image:linear-gradient(90deg,rgb(0_0_0/0.28)_0%,rgb(0_0_0/0.28)_36%,#000_62%),linear-gradient(180deg,#000_75%,transparent)] [mask-composite:intersect] max-lg:[mask-image:linear-gradient(180deg,rgb(0_0_0/0.22)_0%,rgb(0_0_0/0.22)_40%,#000_62%,transparent_100%)]"
-        style={stage ? { backgroundPosition: `${stage.originX}px ${stage.originY}px` } : undefined}
-      />
-      <CircuitLayer state={state.circuit} active={hero.active} origin={stage ? { x: stage.originX, y: stage.originY } : null} />
-      <HeroSpotlight
-        hostRef={hero.containerRef}
-        solved={solved}
-        reducedMotion={reducedMotion}
-        origin={stage ? { x: stage.originX, y: stage.originY } : null}
-        cell={cell}
-      />
+      {/* Ambient light, the engineering grid, the circuit glow, the spotlight and
+          the pieces, all behind the canvas. One mask fades the whole stack out
+          over the hero's last 240px, so nothing stops at a hard edge where the
+          next section begins. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(180deg,#000_calc(100%_-_240px),transparent)]">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-20 bg-[radial-gradient(760px_560px_at_74%_56%,rgb(139_92_246/0.26),transparent_70%),radial-gradient(520px_360px_at_82%_78%,rgb(232_121_249/0.16),transparent_70%),radial-gradient(900px_500px_at_10%_0%,rgb(124_58_237/0.1),transparent_70%)] max-lg:bg-[radial-gradient(320px_300px_at_50%_70%,rgb(139_92_246/0.3),transparent_70%),radial-gradient(600px_400px_at_50%_0%,rgb(124_58_237/0.12),transparent_70%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="grid-motif absolute inset-0 -z-20 [mask-image:linear-gradient(90deg,rgb(0_0_0/0.28)_0%,rgb(0_0_0/0.28)_36%,#000_62%),linear-gradient(180deg,#000_75%,transparent)] [mask-composite:intersect] max-lg:[mask-image:linear-gradient(180deg,rgb(0_0_0/0.22)_0%,rgb(0_0_0/0.22)_40%,#000_62%,transparent_100%)]"
+          style={stage ? { backgroundPosition: `${stage.originX}px ${stage.originY}px` } : undefined}
+        />
+        <CircuitLayer state={state.circuit} active={hero.active} origin={origin} />
+        <HeroSpotlight hostRef={hero.containerRef} solved={solved} origin={origin} />
+        {/* Once solved: pieces under the pointer, a burst on the solve, and an
+            occasional piece settling near the cube */}
+        <BlockField
+          ref={blocks}
+          hostRef={hero.containerRef}
+          active={solved && hero.active && !reducedMotion}
+          cell={cell}
+          origin={origin}
+          fade={heroFade}
+          ambientAt={() => {
+            const a = Math.random() * Math.PI * 2;
+            const d = cell * (3 + Math.random() * 4);
+            return origin ? { x: origin.x + Math.cos(a) * d, y: origin.y + Math.sin(a) * d * 0.8 } : { x: 0, y: 0 };
+          }}
+          className="hero-blocks pointer-events-none absolute inset-0 -z-10 h-full w-full"
+        />
+      </div>
 
       {/* The canvas spans the hero at z-0: it must be the top-most layer under
           the pointer wherever there is no copy or control, or the cube can't be

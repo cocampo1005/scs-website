@@ -7,27 +7,19 @@ namespace Scs\Contact;
 use PHPMailer\PHPMailer\PHPMailer;
 
 /**
- * Server-side copy of src/utils/contactValidation.js. Field messages match the
+ * Server-side copy of src/utils/contactValidation.ts. Field messages match the
  * front end so a server error reads the same as a client one.
  */
 final class ContactValidator
 {
     public const NAME_MAX = 100;
     public const EMAIL_MAX = 254;
+    public const COMPANY_MAX = 120;
     public const MESSAGE_MIN = 10;
     public const MESSAGE_MAX = 5000;
 
     // Control characters plus the Unicode line and paragraph separators
     private const LINE_BREAKS_OR_CONTROL = '/[\p{Cc}\x{2028}\x{2029}]/u';
-
-    /**
-     * @param list<string> $blockedTerms Lower-case phrases that reject a message
-     */
-    public function __construct(
-        private readonly int $maxLinks = 3,
-        private readonly array $blockedTerms = [],
-    ) {
-    }
 
     /** @return array<string, string> Field name => message; empty when valid */
     public function validate(ContactSubmission $s): array
@@ -45,6 +37,14 @@ final class ContactValidator
             $errors['email'] = 'Enter a valid email address.';
         }
 
+        if (mb_strlen($s->company) > self::COMPANY_MAX || preg_match(self::LINE_BREAKS_OR_CONTROL, $s->company)) {
+            $errors['company'] = 'Please keep the company name under 120 characters.';
+        }
+
+        if (!Services::isValid($s->service)) {
+            $errors['service'] = 'Please choose what you need help with.';
+        }
+
         $messageLength = mb_strlen($s->message);
         if ($messageLength < self::MESSAGE_MIN) {
             $errors['message'] = 'Tell us a bit more — at least 10 characters.';
@@ -56,32 +56,11 @@ final class ContactValidator
             $errors['phone'] = 'Please enter a complete phone number, including the area code.';
         }
 
+        if (!$s->confirmed) {
+            $errors['confirm'] = 'Please confirm that your message is about our services.';
+        }
+
         return $errors;
-    }
-
-    /**
-     * Spam heuristics, run after validation passes.
-     *
-     * @return array<string, string> Field errors, plus the reason code under 'reason'
-     */
-    public function screen(ContactSubmission $s): array
-    {
-        $links = preg_match_all('~https?://|www\.~i', $s->message);
-        if ($links > $this->maxLinks) {
-            return ['message' => "Please include no more than {$this->maxLinks} links.", 'reason' => 'links'];
-        }
-
-        $haystack = mb_strtolower($s->name . "\n" . $s->message);
-        foreach ($this->blockedTerms as $term) {
-            if ($term !== '' && str_contains($haystack, mb_strtolower($term))) {
-                return [
-                    'message' => 'We couldn’t accept this message. Please email us directly.',
-                    'reason' => 'blocked_term',
-                ];
-            }
-        }
-
-        return [];
     }
 
     public static function isEmail(string $email): bool

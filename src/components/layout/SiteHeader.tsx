@@ -1,14 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { PRIMARY_CTA, PRIMARY_NAV } from "../../content/site";
 import { LinkButton } from "../ui/Button";
 import { cn } from "../ui/cn";
-import logo from "../../assets/logos/scs-logo-cube.svg";
+import { LogoMark } from "../LogoMark";
+import { playLogo } from "../../motion/logo";
 
 function Wordmark() {
   return (
-    <Link to="/" className="flex min-h-11 items-center gap-3 text-ink no-underline" aria-label="Solid Code Solutions, home">
-      <img src={logo} alt="" width="40" height="40" className="size-9 lg:size-10" />
+    <Link
+      to="/"
+      className="flex min-h-11 items-center gap-3 text-ink no-underline"
+      aria-label="Solid Code Solutions, home"
+      onPointerEnter={playLogo}
+      onFocus={playLogo}
+    >
+      <LogoMark className="size-9 lg:size-10" />
       <span className="font-logo text-xl font-bold tracking-[0.01em] max-[359px]:hidden lg:text-[22px]">
         Solid Code Solutions
       </span>
@@ -18,16 +25,17 @@ function Wordmark() {
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "relative py-2 text-[15px] no-underline transition-colors duration-150",
-    isActive
-      ? "text-white after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-focus"
-      : "text-ink-soft hover:text-white",
+    "nav-link relative py-2 text-[15px] no-underline transition-colors duration-150",
+    isActive ? "text-white" : "text-ink-soft hover:text-white",
   );
 
-function MenuIcon({ open }: { open: boolean }) {
+function MenuIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+    // Three bars that fold into a cross (styles/motion.css, keyed off the button's aria-expanded)
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="menu-icon">
+      <line x1="4" y1="7" x2="20" y2="7" />
+      <line x1="4" y1="12" x2="20" y2="12" />
+      <line x1="4" y1="17" x2="20" y2="17" />
     </svg>
   );
 }
@@ -74,8 +82,8 @@ function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
     >
       <nav aria-label="Mobile">
         <ul className="m-0 flex list-none flex-col p-0">
-          {PRIMARY_NAV.map((item) => (
-            <li key={item.to} className="border-b border-line">
+          {PRIMARY_NAV.map((item, i) => (
+            <li key={item.to} className="menu-item border-b border-line" style={{ "--i": i } as CSSProperties}>
               <NavLink
                 to={item.to}
                 className={({ isActive }) =>
@@ -147,7 +155,7 @@ export default function SiteHeader() {
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             onClick={() => setMenuOpen((o) => !o)}
           >
-            <MenuIcon open={menuOpen} />
+            <MenuIcon />
           </button>
         </div>
       </header>

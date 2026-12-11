@@ -76,8 +76,13 @@ const siteFiles = [...files(site)].map((f) => relative(site, f).replaceAll("\\",
 const php = siteFiles.filter((f) => f.endsWith(".php"));
 if (php.join() !== "api/contact.php") fail(`unexpected PHP files in the site build: ${php.join(", ")}`);
 for (const f of siteFiles.filter((f) => /\.(js|html)$/.test(f))) {
-  if (/emailjs/i.test(readFileSync(join(site, f), "utf8"))) fail(`${f} still contains EmailJS`);
+  const built = readFileSync(join(site, f), "utf8");
+  if (/emailjs/i.test(built)) fail(`${f} still contains EmailJS`);
+  if (/googletagmanager|AW-\d{6,}/.test(built)) fail(`${f} still contains the Google Ads tag`);
+  // The release check has already required a real site key; this catches a stale or wrong .env
+  if (built.includes("1x00000000000000000000AA")) fail(`${f} contains Cloudflare's Turnstile test site key`);
 }
+if (!siteFiles.includes("email/scs-logo.png")) fail("the site build lacks email/scs-logo.png (notification email logo)");
 
 // --- server folder -----------------------------------------------------------
 const server = join(work, "server");

@@ -2,8 +2,9 @@ import type { AccordionItem } from "../components/ui/Accordion";
 import type { ApplicationType, ProcessStep, Service, TitledText } from "./types";
 
 // Two outward-facing services. Custom software is the business; websites are
-// a secondary offering. Automations, integrations and support can be parts of
-// a custom application but are never promoted as services of their own.
+// a secondary offering, always custom-coded (no page builders or themes).
+// Automations, integrations and support can be parts of a custom application
+// or website but are never promoted as services of their own.
 export const SERVICES: readonly Service[] = [
   {
     id: "custom",
@@ -17,11 +18,11 @@ export const SERVICES: readonly Service[] = [
   {
     id: "websites",
     tier: "secondary",
-    title: "Business website development",
-    short: "Professional websites that establish your presence, communicate your value and make it easy for customers to reach you.",
+    title: "Custom website development",
+    short: "Custom-coded websites that present your business well and, when you need it, do real work: portals, customer lists, guided forms and live data.",
     description:
-      "We design and develop professional websites that communicate your value clearly, work across devices and give potential customers a strong first impression. Depending on what your business needs, that's a WordPress site you can update yourself or a custom-built React site.",
-    tags: ["WordPress", "Custom React sites", "Redesigns", "Responsive", "SEO-ready", "Contact & quote forms"],
+      "We write every website from scratch, so it fits your brand, loads quickly and can carry real functionality when your business needs it: an administrative portal for your team, a customer list managed inside the site, forms that feed your process, live data from another system, or content management built around what you actually update.",
+    tags: ["Custom-coded", "Admin portals", "Built-in CRM", "Connected to your data", "Guided forms", "Content management"],
   },
 ];
 
@@ -147,15 +148,18 @@ export const SERVICE_FAQ: readonly AccordionItem[] = [
   },
   {
     q: "Do you also develop business websites?",
-    a: "Yes. We build professional business websites, as WordPress sites or custom React sites, including redesigns of sites that have stopped working for the business.",
+    a: "Yes. We build custom-coded business websites, written from scratch instead of assembled from a theme or page builder. They can include working functionality such as administrative portals, customer lists, guided forms and connections to other systems. It is our secondary service, alongside custom software.",
   },
 ];
 
+/** What follows a contact-form message; shown beside the form */
+export const CONTACT_NEXT_STEPS: readonly TitledText[] = [
+  { title: "We reply by email", text: "We read your message and write back, usually with a few questions." },
+  { title: "A short call", text: "If it looks like a fit, we schedule a call to understand the project." },
+  { title: "A written proposal", text: "You receive the scope, milestones and pricing before any work begins." },
+];
+
 export const CONTACT_FAQ: readonly AccordionItem[] = [
-  {
-    q: "What happens after I send a message?",
-    a: "We read it and reply by email, usually with a few questions. If it looks like a fit, we schedule a short call to understand the project, then send a written proposal with scope, milestones and pricing.",
-  },
   {
     q: "Do I need technical specifications to get started?",
     a: "No. Describe the problem, the people involved and what you'd like to be easier. Working out the technical details is part of our job.",
@@ -170,6 +174,6 @@ export const CONTACT_FAQ: readonly AccordionItem[] = [
   },
   {
     q: "Do you build websites too?",
-    a: "Yes. Professional business websites, as WordPress sites or custom React sites, are our secondary service.",
+    a: "Yes. Custom-coded business websites are our secondary service. They can include functionality such as portals, guided forms and connections to other systems.",
   },
 ];

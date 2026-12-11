@@ -1,8 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end checks against the production build (`vite preview`), or
-// against a deployed site with `BASE_URL=https://… npx playwright test`.
-// Uses the locally installed Chrome; WebGL runs through SwiftShader.
+// End-to-end checks against a production build (`vite preview`), or against a
+// deployed site with `BASE_URL=https://… npx playwright test`.
+// The local run builds its own copy into dist-e2e/ with Cloudflare's Turnstile
+// test site key (.env.e2e), so it works without the real key and never
+// touches dist/. Uses the locally installed Chrome; WebGL runs through SwiftShader.
 const chrome = {
   channel: "chrome",
   launchOptions: {
@@ -26,8 +28,9 @@ export default defineConfig({
   webServer: live
     ? undefined
     : {
-        command: "npm run preview -- --port 4173 --strictPort",
+        command: "npm run build:e2e && npm run preview -- --outDir dist-e2e --port 4173 --strictPort",
         url: "http://localhost:4173",
+        timeout: 180_000,
         reuseExistingServer: true,
       },
   projects: [

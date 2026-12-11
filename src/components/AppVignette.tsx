@@ -193,6 +193,20 @@ const VIGNETTES: Record<ApplicationType["vignette"], () => React.ReactElement> =
   chart: Chart,
 };
 
+/** An empty screen waiting for an application: the "something else" slot after the examples */
+export function BlankVignette({ className }: { className?: string }) {
+  return (
+    <div className={cn("[&>svg]:transition-transform [&>svg]:duration-500 [&>svg]:ease-[var(--ease-out)] group-hover:[&>svg]:-translate-y-0.5 motion-reduce:[&>svg]:transition-none", className)}>
+      <Frame>
+        <rect x="16" y="30" width="208" height="88" rx="8" fill="rgb(255 255 255 / 0.015)" stroke={line} strokeDasharray="5 5" />
+        <circle cx="120" cy="74" r="15" fill="rgb(232 121 249 / 0.14)" />
+        <rect x="113" y="72.5" width="14" height="3" rx="1.5" fill={accent} />
+        <rect x="118.5" y="67" width="3" height="14" rx="1.5" fill={accent} />
+      </Frame>
+    </div>
+  );
+}
+
 export function AppVignette({ kind, className }: { kind: ApplicationType["vignette"]; className?: string }) {
   const V = VIGNETTES[kind];
   return (

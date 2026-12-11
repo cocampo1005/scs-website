@@ -5,6 +5,12 @@ increment 1). It ships directly to production (no staging site); see
 `docs/deployment.md`. No credentials are requested or
 stored in the repository.
 
+> **10 Dec 2026:** Cloudflare Turnstile, solicitation scoring, duplicate
+> handling, new form fields and the HTML notification were added on top of
+> this design, and the Google Ads conversion was removed. The current request
+> shape, check order and responses are in `docs/contact-security.md`; where
+> the two documents differ, that one is right.
+
 ### Implementation notes (where the code differs from the text below)
 
 - **Timing check.** The client sends `elapsedMs` (time since the form
@@ -173,9 +179,7 @@ never records message bodies, emails or passwords. The log rotates at 1 MB.
 - `src/utils/contactApi.js`: `sendContactMessage(form)` makes a `fetch` call
   with a 15 s timeout and maps the response codes to the user messages already
   in `Contact.jsx`. The form UI, validation and copy stay unchanged.
-- `Contact.jsx` calls `sendContactMessage` instead of `emailjs.send`. The Google
-  Ads conversion still fires only on `{ok:true}`, unless the tag is removed (see
-  `docs/tracking-assessment.md`).
+- `Contact.jsx` calls `sendContactMessage` instead of `emailjs.send`.
 - `@emailjs/browser` and the three `VITE_EMAILJS_*` variables are removed.
   `build:release` stops requiring them.
 - `.htaccess` gains a rule before the app-route rules:
@@ -205,8 +209,7 @@ fallback. No React code runs on the server.
   responses (200, 422, 429, 503, timeout). The existing Contact tests keep
   passing.
 - **E2E.** Playwright mocks `/api/contact` with `page.route` for success and
-  each error state, and confirms the Ads conversion fires only on success (via
-  a stubbed `gtag`).
+  each error state.
 - **Staging.**
   - A real message reaches the inbox, and Reply-To goes to the sender.
   - The rate limit triggers on the sixth message in an hour.

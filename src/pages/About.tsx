@@ -9,6 +9,7 @@ import { Container, Eyebrow, Section } from "../components/ui/Section";
 import { GridBackdrop } from "../components/ui/GridBackdrop";
 import { ABOUT_DIFFERENTIATORS, MISSION, VISION } from "../content/services";
 import { ORIGIN } from "../constants/seo";
+import { reveal, revealGroup } from "../motion/reveal";
 
 export default function About() {
   const heroRef = useRef<HTMLElement>(null);
@@ -69,15 +70,15 @@ export default function About() {
       </section>
 
       {/* Mission and vision: two statements, not two cards */}
-      <Section aria-label="Mission and vision" spacing="tight" className="border-y border-line bg-[rgb(255_255_255/0.015)] lg:py-[88px]">
+      <Section aria-label="Mission and vision" spacing="tight" className="section-band lg:py-[88px]">
         <Container className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-          <div className="flex flex-col gap-4">
+          <div ref={reveal("slide-start")} className="flex flex-col gap-4">
             <Eyebrow rule tone="fuchsia">
               Our mission
             </Eyebrow>
             <p className="display m-0 text-[24px] leading-[1.25] sm:text-[30px] lg:text-[32px]">{MISSION}</p>
           </div>
-          <div className="flex flex-col gap-4 lg:border-l lg:border-line lg:pl-16">
+          <div ref={reveal("slide-end")} className="flex flex-col gap-4 lg:border-l lg:border-line lg:pl-16">
             <Eyebrow rule>Our vision</Eyebrow>
             <p className="display m-0 text-[24px] leading-[1.25] text-ink-soft sm:text-[30px] lg:text-[32px]">{VISION}</p>
           </div>
@@ -88,7 +89,7 @@ export default function About() {
       <Section aria-labelledby="different-heading" className="isolate lg:py-[100px]">
         <GridBackdrop mask="left" />
         <Container className="flex flex-col gap-10 lg:gap-14">
-          <div className="grid gap-5 lg:grid-cols-12 lg:gap-8">
+          <div ref={revealGroup("rise")} className="grid gap-5 lg:grid-cols-12 lg:gap-8">
             <div className="flex flex-col gap-4 lg:col-span-7">
               <Eyebrow>What makes us different</Eyebrow>
               <h2 id="different-heading" className="display m-0 text-[30px] leading-[1.06] sm:text-[40px] lg:text-[46px]">
@@ -100,7 +101,7 @@ export default function About() {
               understand each project, then build the application around it.
             </p>
           </div>
-          <ol className="m-0 grid list-none gap-x-10 gap-y-8 p-0 sm:grid-cols-2 lg:gap-x-16 lg:gap-y-12">
+          <ol ref={revealGroup("drop")} className="m-0 grid list-none gap-x-10 gap-y-8 p-0 sm:grid-cols-2 lg:gap-x-16 lg:gap-y-12">
             {ABOUT_DIFFERENTIATORS.map((d, i) => (
               <li key={d.title} className="flex flex-col gap-3 border-t border-line pt-5">
                 <span aria-hidden="true" className="display text-[40px] leading-none text-fuchsia/70 sm:text-[48px]">
@@ -118,7 +119,7 @@ export default function About() {
       <Section aria-labelledby="solid-heading" spacing="tight" className="isolate border-t border-line pb-16 lg:pb-24">
         <GridBackdrop mask="center" />
         <Container>
-          <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div ref={revealGroup("rise")} className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex flex-col gap-3">
               <Eyebrow>Why “Solid”</Eyebrow>
               <h2 id="solid-heading" className="display m-0 text-[28px] sm:text-4xl lg:text-[42px]">

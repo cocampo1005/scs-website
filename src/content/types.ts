@@ -24,6 +24,19 @@ export type TourGroup = {
   images: readonly Screenshot[];
 };
 
+/** Where a project stands. Keeps what is built apart from what is only planned. */
+export type ProjectStatus = {
+  /** Short label for cards and the meta row, e.g. "Live" or "In development" */
+  label: string;
+  /** False until the work has launched; cards then carry the label */
+  launched: boolean;
+  summary: string;
+  /** In place today */
+  built: readonly string[];
+  /** Scoped or intended, not built. Never described elsewhere as if it existed. */
+  planned: readonly string[];
+};
+
 export type CaseStudy = {
   slug: string;
   /** Old `/projects?case=<key>` values that redirect here */
@@ -32,6 +45,8 @@ export type CaseStudy = {
   kind: "software" | "website";
   name: string;
   client: string;
+  /** Shown in place of the client's name on cards, e.g. for our own internal systems */
+  clientNote?: string;
   /** e.g. "Custom records management platform" */
   category: string;
   /** Page H1 */
@@ -59,18 +74,14 @@ export type CaseStudy = {
   outcomes: readonly string[];
   tech: readonly string[];
   links?: readonly { label: string; url: string }[];
+  /** Required for work that is still in development or has a planned phase */
+  status?: ProjectStatus;
   /** Product walkthrough, grouped by capability */
   tour: readonly TourGroup[];
+  /** What the walkthrough screens show, when the default line would be wrong */
+  tourNote?: string;
   cta: { title: string; text: string };
   seo: { title: string; description: string };
-};
-
-export type OtherProject = {
-  name: string;
-  role: string;
-  summary: string;
-  image: Screenshot;
-  url: string;
 };
 
 export type ServiceTier = "primary" | "secondary";

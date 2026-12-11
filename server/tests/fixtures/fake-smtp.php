@@ -6,12 +6,15 @@
  * AUTH line, and "AUTH-RESULT ok|fail". Credentials are checked, not printed.
  * It advertises what smtp.hostinger.com does: AUTH PLAIN LOGIN.
  *
- *   php fake-smtp.php <expected-password>
+ * With a second argument, the message data it receives is saved to that file.
+ *
+ *   php fake-smtp.php <expected-password> [<file for the message data>]
  */
 
 declare(strict_types=1);
 
 $expected = $argv[1] ?? '';
+$capture = $argv[2] ?? null;
 $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
 if ($server === false) {
     fwrite(STDERR, "listen failed: {$errstr}\n");
@@ -37,6 +40,8 @@ while (($line = fgets($conn)) !== false) {
         if ($line === '.') {
             $state = '';
             $say('250 2.0.0 Ok: queued');
+        } elseif ($capture !== null) {
+            file_put_contents($capture, $line . "\n", FILE_APPEND);
         }
         continue;
     }

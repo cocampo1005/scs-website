@@ -181,7 +181,8 @@ share the staging password temporarily, or you can run them.
 - [ ] Field errors show for empty or invalid input; nothing is sent
 - [ ] (SMTP) The 6th message within an hour shows "Too many attempts"; the log in `scs-server-staging/var/` records it without message content
 - [ ] (SMTP) Received headers show SPF pass and DKIM pass
-- [ ] (if the Ads tag is kept) Tag Assistant shows one conversion after a successful send, none after a failed one
+- [ ] No request to any Google host is made on any page (the Ads tag was removed on 10 Dec 2026)
+- [ ] (Turnstile) Staging needs its own widget hostname and keys; see `docs/contact-security.md`
 
 **SEO** (the HTML source, "view-source:")
 - [ ] The title, description and `og:image` are present in the HTML source (with prerendering, each page has its own)

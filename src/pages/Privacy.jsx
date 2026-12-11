@@ -1,7 +1,5 @@
 import JsonLd from "../components/JsonLd";
 import SEO from "../components/SEO";
-import { CONSENT_MAX_AGE_DAYS } from "../consent/consent";
-import { useConsent } from "../consent/useConsent";
 import {
   CONTACT_EMAIL,
   PRIVACY_LAST_UPDATED,
@@ -29,17 +27,9 @@ function External({ href, children }) {
   );
 }
 
-// What the site stores in the browser. Keep in sync with src/consent and
-// src/hooks/useHomeHero.ts; the privacy policy must describe what runs.
+// What ends up in the browser. Keep in sync with src/hooks/useHomeHero.ts and
+// the contact form's Turnstile widget; the privacy policy must describe what runs.
 const STORAGE = [
-  {
-    name: "scs:consent",
-    kind: "Local storage",
-    purpose: "Remembers your cookie choice (what you chose, when, and which version of this notice you answered).",
-    setBy: "This site",
-    duration: `${Math.round(CONSENT_MAX_AGE_DAYS / 30)} months`,
-    category: "Strictly necessary",
-  },
   {
     name: "scs:hero-solved",
     kind: "Session storage",
@@ -49,22 +39,21 @@ const STORAGE = [
     category: "Strictly necessary",
   },
   {
-    name: "_gcl_au and other Google Ads cookies",
-    kind: "Cookies",
-    purpose: "Google Ads conversion measurement: lets Google attribute an inquiry to an ad click.",
-    setBy: "Google LLC",
-    duration: "Set by Google; _gcl_au lasts about three months",
-    category: "Advertising measurement (only with your consent)",
+    name: "Cloudflare Turnstile",
+    kind: "Contact page only",
+    purpose: "The security check on the contact form. Cloudflare may keep a small amount of data in your browser while it runs the check.",
+    setBy: "Cloudflare, Inc.",
+    duration: "Set by Cloudflare; for the check only",
+    category: "Security (strictly necessary)",
   },
 ];
 
 export default function Privacy() {
-  const { openSettings } = useConsent();
   return (
     <>
       <SEO
         title="Privacy Policy"
-        description="What information the Solid Code Solutions website collects, which cookies and services it uses, how consent works, and how to reach us about your information."
+        description="What information the Solid Code Solutions website collects, how the contact form is protected and filtered, which services it relies on, and how to reach us about your information."
         path="/privacy"
       >
         <JsonLd
@@ -119,34 +108,122 @@ export default function Privacy() {
 
           <h2 className={H2}>Information you send us</h2>
           <p>
-            When you use the contact form, we collect the name, email address
-            and message you enter, and a phone number if you choose to give
-            one. The form is processed on our own web server and delivered to
-            our inbox through our email provider, Hostinger; no other service
-            receives it. If you email or call us directly, we receive the
-            details you include there.
+            When you use the contact form, we collect what you enter: your
+            name, your email address, the kind of help you are looking for and
+            your description of the project, and, if you choose to give them,
+            your company or organization and a phone number. The form also
+            records that you confirmed your message is about our services
+            rather than a sales offer. Please don’t include passwords, payment
+            details or other sensitive personal information in the form.
           </p>
           <p className="mt-3">
-            To protect the form from spam and abuse, the server limits how many
-            requests and messages can come from one connection. For that it
-            briefly stores a pseudonymized (hashed) form of your IP address and
-            the time of each request, and deletes these records within 24
-            hours. It also keeps a short technical log of form requests (time,
-            result and the hashed address) that never includes your name, email
-            address or message, and that is overwritten as it grows.
+            If you email or call us directly, we receive the details you
+            include there.
+          </p>
+
+          <h2 className={H2}>How we use it</h2>
+          <p>
+            We use your information to respond to your inquiry and to follow up
+            on it: for example, to ask questions about your project, arrange a
+            call, or send a proposal. If you give a phone number, we may call
+            you about your inquiry. We use your information only to respond to
+            and follow up on your inquiry, including any work that results
+            from it.
           </p>
           <p className="mt-3">
-            We use this information only to reply to you and to discuss or
-            deliver the work you ask about. We do not sell it or share it for
-            others’ marketing. We keep correspondence for as long as it is
-            needed for that purpose and for our ordinary business records.
+            Sending an inquiry does not sign you up for a newsletter or any
+            marketing list. We do not sell your information or share it for
+            others’ marketing.
+          </p>
+
+          <h2 className={H2}>How your message reaches us and where it is kept</h2>
+          <p>
+            The form is processed on our web server, which is hosted by
+            Hostinger. The server sends your message to our business mailbox,
+            also provided by Hostinger, over an encrypted, authenticated email
+            connection (SMTP). The message is then kept as an email: in that
+            mailbox, and in the Google (Gmail) account we use to read and answer
+            our business email, so Google also stores it. Our web server does
+            not keep a copy of your message once it has been delivered, apart
+            from the fingerprints and limits described below, which don’t
+            contain its text.
+          </p>
+          <p className="mt-3">
+            We keep inquiries and the correspondence that follows for as long
+            as we need them to respond to you, to deliver any work that
+            results, and for our ordinary business and tax records. You can
+            ask us to delete them at any time (see “Your rights” below).
+          </p>
+
+          <h2 className={H2}>How the contact form is protected from spam</h2>
+          <h3 className={H3}>Security check (Cloudflare Turnstile)</h3>
+          <p>
+            The contact form uses{" "}
+            <External href="https://www.cloudflare.com/application-services/products/turnstile/">
+              Cloudflare Turnstile
+            </External>{" "}
+            to tell people from automated software. It is loaded only on the
+            contact page. When that page opens, your browser connects to
+            Cloudflare, which receives your IP address and technical
+            information about your browser and device and uses them to decide
+            whether the visit looks automated. When you send the form, our
+            server sends Cloudflare the result of that check, together with
+            your IP address, to confirm it is genuine. A message is not
+            accepted without that confirmation. We do not send Cloudflare your
+            name, email address or message.
+          </p>
+          <p className="mt-3">
+            Cloudflare processes this information under its{" "}
+            <External href="https://www.cloudflare.com/privacypolicy/">privacy policy</External>{" "}
+            and the{" "}
+            <External href="https://developers.cloudflare.com/turnstile/reference/turnstile-privacy-addendum/">
+              Turnstile Privacy Addendum
+            </External>
+            . If you would rather not use it, you can email or call us instead.
+          </p>
+          <h3 className={H3}>Limits and duplicate messages</h3>
+          <p>
+            To prevent abuse, the server limits how many requests and messages
+            can come from one connection and from one email address. For that
+            it records the time of each request with a keyed hash of your IP
+            address and, for messages that are sent, of your email address:
+            fingerprints from which the address itself isn’t stored or shown.
+            These records are needed for at most 24 hours and are deleted
+            automatically once they are older than that, the next time the form
+            is used.
+          </p>
+          <p className="mt-3">
+            To avoid delivering the same message twice, and to notice one
+            message arriving from many senders, the server also keeps
+            fingerprints of the email address and of the wording of each
+            delivered message. They are removed automatically once they are
+            older than seven days, the next time the form is used.
+          </p>
+          <h3 className={H3}>Automatic filtering</h3>
+          <p>
+            Each message is checked on our own server against a fixed set of
+            rules for unsolicited advertising (for example, offers of marketing
+            services or software promotions). The check also considers how
+            quickly the form was sent after the page opened, and whether a
+            hidden field that people never see was filled in. No outside
+            service and no artificial-intelligence tool is involved. A message
+            that matches is still delivered to us, labelled as a possible
+            solicitation, and a person reviews it. No message is discarded
+            because of this check alone.
+          </p>
+          <p className="mt-3">
+            The server also keeps a short technical log of form requests: the
+            time, the outcome, the keyed hash of the connection, a reference
+            number and the result of the filtering check. It never includes
+            your name, email address, phone number or message, and older
+            entries are overwritten as it grows.
           </p>
 
           <h2 className={H2}>Cookies and browser storage</h2>
           <p>
-            The site works without any optional cookies. It stores two small
-            items that it needs in order to work, and, only if you accept it,
-            lets Google set advertising-measurement cookies:
+            The site sets no cookies of its own, and uses no analytics and no
+            advertising or tracking technology, so there is nothing to accept
+            or decline. This is what a visit can leave in your browser:
           </p>
           <div className="mt-4 overflow-x-auto" role="region" aria-label="Cookies and browser storage" tabIndex={0}>
             <table className="w-full border-collapse text-sm">
@@ -176,83 +253,48 @@ export default function Privacy() {
             </table>
           </div>
           <p className="mt-4">
-            Local storage and session storage are not cookies, but we list them
-            here because they are information kept in your browser. Neither is
-            sent to anyone. The site uses no analytics service.
-          </p>
-
-          <h2 className={H2}>Your consent choices</h2>
-          <p>
-            On your first visit a notice offers “Accept all”, “Reject all” and
-            “Customize”, with equal weight. Nothing optional runs until you
-            accept it, and the site works the same whichever you choose. You
-            can change or withdraw your choice at any time from{" "}
-            <button type="button" onClick={openSettings} className={`${LINK} cursor-pointer border-0 bg-transparent p-0 font-sans`}>
-              Cookie settings
-            </button>{" "}
-            in the footer of every page. Withdrawing stops any further
-            advertising measurement, deletes the Google cookies the site can
-            reach, and tells Google’s tag that consent is denied. Your choice is
-            kept for {Math.round(CONSENT_MAX_AGE_DAYS / 30)} months, or until this
-            notice changes materially, and then we ask again.
+            Session storage is not a cookie, but we list it here because it is
+            information kept in your browser. It is not sent to anyone.
           </p>
           <p className="mt-3">
-            <strong>Global Privacy Control.</strong> If your browser sends the{" "}
+            <strong>Advertising.</strong> We no longer use Google Ads
+            measurement, and the cookie notice that used to ask about it has
+            been removed with it. The site loads nothing from Google.
+          </p>
+          <p className="mt-3">
+            <strong>Global Privacy Control.</strong> We do not sell or share
+            personal information and do not use it for targeted advertising, so
+            a{" "}
             <External href="https://globalprivacycontrol.org/">Global Privacy Control</External>{" "}
-            signal, we treat it as a request not to sell or share your
-            information or to use it for targeted advertising: advertising
-            measurement stays off unless you turn it on yourself in the cookie
-            settings. We publish this commitment at{" "}
+            signal from your browser is already honored without any action on
+            your part. We publish this commitment at{" "}
             <span className={CODE}>/.well-known/gpc.json</span>.
           </p>
 
-          <h2 className={H2}>Advertising measurement (Google Ads)</h2>
+          <h2 className={H2}>Service providers</h2>
           <p>
-            We advertise with Google Ads and use its conversion measurement to
-            learn which ads lead to inquiries. It is off by default. The Google
-            tag (gtag.js, from googletagmanager.com) is loaded only after you
-            accept advertising measurement; before that, no request is made to
-            Google and no consent signal is sent to it. This follows Google’s
-            Consent Mode in its “basic” form.
+            These companies process information on our behalf to run the site
+            and our email. Each handles it under its own privacy terms.
           </p>
-          <p className="mt-3">
-            When you accept, we tell Google’s tag that it may store advertising
-            cookies and use advertising data for measurement (
-            <span className={CODE}>ad_storage</span> and{" "}
-            <span className={CODE}>ad_user_data</span>). We do not grant ad
-            personalization or analytics storage (
-            <span className={CODE}>ad_personalization</span> and{" "}
-            <span className={CODE}>analytics_storage</span> stay denied), so the
-            site is not used for remarketing. Google may then set cookies and
-            receive information such as your IP address, browser and device
-            details and the pages you visit. If you send the contact form while
-            consent is on, the tag records a conversion; the content of your
-            message is never sent to Google. No conversion is recorded for a
-            message that fails to send, or while consent is off.
-          </p>
-          <p className="mt-3">
-            Google’s use of this data is described in{" "}
-            <External href="https://policies.google.com/technologies/partner-sites">
-              How Google uses information from sites that use its services
-            </External>{" "}
-            and in{" "}
-            <External href="https://business.safety.google/adscookies/">
-              Google’s advertising cookies
-            </External>
-            . You can also control ad personalization in{" "}
-            <External href="https://myadcenter.google.com/">My Ad Center</External>.
-          </p>
-
-          <h2 className={H2}>Other services the site relies on</h2>
-          <ul className="list-disc pl-6 space-y-2">
+          <ul className="mt-3 list-disc pl-6 space-y-2">
+            <li>
+              <strong>Hostinger</strong>: hosts the website, runs the server
+              that processes the contact form, and provides our business
+              mailbox. Its servers keep standard access logs (such as IP
+              address, time and page requested) for security and operation.
+            </li>
+            <li>
+              <strong>Google (Gmail)</strong>: the email account we use to read,
+              answer and keep our business email, including contact-form
+              inquiries.
+            </li>
+            <li>
+              <strong>Cloudflare</strong>: provides the security check on the
+              contact form, as described above.
+            </li>
             <li>
               <strong>Fonts</strong>: the site’s typefaces are served from our
               own web server; no font provider receives your details.
-            </li>
-            <li>
-              <strong>Hosting</strong>: the site is hosted by Hostinger, whose
-              servers keep standard access logs (such as IP address, time and
-              page requested) for security and operation.
             </li>
             <li>
               <strong>External links</strong>: links to LinkedIn, Instagram,
@@ -265,40 +307,41 @@ export default function Privacy() {
           <p>
             Depending on where you live, you may have the right to ask what
             personal information we hold about you, to have it corrected or
-            deleted, to restrict or object to how we use it, to receive a copy
-            of it, and to withdraw consent you have given. We do not sell
-            personal information, and we do not share it for cross-context
-            behavioral advertising.
+            deleted, to restrict or object to how we use it, and to receive a
+            copy of it. We do not sell personal information, and we do not
+            share it for cross-context behavioral advertising.
           </p>
           <h3 className={H3}>European Economic Area, United Kingdom and Switzerland</h3>
           <p>
             We process the information you send us because it is needed to
             respond to your inquiry and for our legitimate interest in running
-            our business. Advertising measurement runs only on your consent,
-            which you can withdraw at any time as described above. You can
-            also lodge a complaint with your data protection authority.
+            our business. The security check, the limits and the filtering
+            described above rest on our legitimate interest in keeping the
+            contact form usable and free of abuse. You can also lodge a
+            complaint with your data protection authority.
           </p>
           <h3 className={H3}>California and other U.S. states</h3>
           <p>
             You may have the right to know what personal information we collect
             and how we use it, to delete or correct it, and to opt out of its
-            sale, sharing or use for targeted advertising. We honor the Global
-            Privacy Control signal as an opt-out, and the cookie settings let you
-            turn advertising measurement off at any time. We will not treat you
-            differently for exercising these rights.
+            sale, sharing or use for targeted advertising. We do none of those
+            three things. We will not treat you differently for exercising
+            these rights.
           </p>
           <p className="mt-3">
-            To exercise any of these rights, email <Email />. We may ask for
-            enough information to confirm that a request concerns your own
+            To make a privacy request, for example to see, correct or delete an
+            inquiry you sent us, email <Email />. We may ask for enough
+            information to confirm that a request concerns your own
             information, and we will reply within the time the applicable law
-            allows.
+            allows. Deleting an inquiry removes it from our mailbox and email
+            account; the hashed records described above contain no message
+            text and expire on their own.
           </p>
 
           <h2 className={H2}>Changes</h2>
           <p>
             If this policy changes, we will update this page and the date at
-            the top. If the change affects what we ask your consent for, the
-            cookie notice will ask you again.
+            the top.
           </p>
         </article>
       </div>

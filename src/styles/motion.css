@@ -1,0 +1,452 @@
+/*
+ * Motion language: pieces that assemble. Cards drop into their slot and lock,
+ * panels slide together towards the seam between them, screens paint in from
+ * the top, text rises a short step. Everything moves with transform and
+ * opacity only, runs once, and is skipped under reduced motion.
+ *
+ * Tokens mirror src/motion/tokens.ts. Easings live in @theme (index.css) so
+ * Tailwind's ease-* utilities can use them too.
+ */
+:root {
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-reveal: 540ms;
+  --stagger-step: 60ms;
+
+  /* Travel: how far a piece moves before it settles */
+  --travel-sm: 10px;
+  --travel-md: 18px;
+  --travel-lg: 32px;
+  /* Vertical part of a slide: none while panels sit side by side */
+  --slide-rise: 0px;
+}
+
+/* Below 1024px side-by-side panels stack, so a slide becomes a rise */
+@media (max-width: 1023px) {
+  :root {
+    --travel-lg: 0px;
+    --slide-rise: var(--travel-sm);
+  }
+}
+
+/* Phones: shorter moves */
+@media (max-width: 639px) {
+  :root {
+    --travel-sm: 8px;
+    --travel-md: 12px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Scroll reveals (src/motion/reveal.ts sets data-reveal, then data-revealed)
+ * ------------------------------------------------------------------------- */
+
+[data-reveal]:not([data-revealed]) {
+  opacity: 0;
+}
+
+[data-reveal][data-revealed] {
+  animation-duration: var(--duration-reveal);
+  animation-timing-function: var(--ease-out);
+  animation-delay: var(--reveal-delay, 0ms);
+  animation-fill-mode: both;
+}
+
+[data-reveal="rise"][data-revealed] {
+  animation-name: motion-rise;
+  animation-duration: 520ms;
+}
+
+[data-reveal="drop"][data-revealed] {
+  animation-name: motion-drop;
+}
+
+[data-reveal="slide-start"][data-revealed],
+[data-reveal="slide-end"][data-revealed] {
+  animation-name: motion-slide;
+  animation-duration: 600ms;
+}
+
+[data-reveal="slide-start"] {
+  --slide-from: calc(var(--travel-lg) * -1);
+}
+
+[data-reveal="slide-end"] {
+  --slide-from: var(--travel-lg);
+}
+
+[data-reveal="screen"][data-revealed] {
+  animation-name: motion-screen;
+  animation-duration: 700ms;
+}
+
+/* A card that lands locks in with a brief edge flash, like a placed block */
+.tile[data-reveal="drop"][data-revealed]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px rgb(232 121 249 / 0.5),
+    inset 0 0 28px rgb(232 121 249 / 0.1);
+  animation: motion-lock var(--duration-reveal) var(--ease-out) var(--reveal-delay, 0ms) both;
+}
+
+/* The short rule in front of an eyebrow draws itself as the heading rises */
+[data-revealed] .eyebrow-rule {
+  transform-origin: left;
+  animation: motion-rule 700ms var(--ease-out) calc(var(--reveal-delay, 0ms) + 120ms) both;
+}
+
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--travel-sm), 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Falls a short way, lands a hair low, settles */
+@keyframes motion-drop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--travel-md) * -1), 0);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes motion-lock {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-slide {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--slide-from, 0px), var(--slide-rise), 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes motion-screen {
+  from {
+    opacity: 0.2;
+    clip-path: inset(0 0 100% 0);
+    transform: translate3d(0, var(--travel-sm), 0);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+
+@keyframes motion-rule {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* SPA navigation: the new page settles in (not on the first load, see RouteFade) */
+.motion-route-in {
+  animation: motion-rise 360ms var(--ease-out) both;
+  --travel-sm: 6px;
+}
+
+/* Product walkthrough: the next screen slides in from the side the visitor moved towards */
+.tour-screen {
+  --tour-from: calc(var(--travel-md) * 1.5);
+  animation: motion-tour 420ms var(--ease-out) both;
+}
+
+.tour-screen[data-dir="-1"] {
+  --tour-from: calc(var(--travel-md) * -1.5);
+}
+
+.tour-copy {
+  animation: motion-rise 380ms var(--ease-out) 60ms both;
+}
+
+@keyframes motion-tour {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--tour-from), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Hover, focus and press
+ * ------------------------------------------------------------------------- */
+
+/* Arrows in links and buttons step forward */
+.arrow-nudge {
+  transition: transform var(--duration-base) var(--ease-snap);
+}
+
+:is(a, button):is(:hover, :focus-visible) .arrow-nudge {
+  transform: translate3d(3px, 0, 0);
+}
+
+/* Clickable tiles lift a little and their image eases forward */
+.tile-interactive {
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.tile-interactive :is(.tile-media, img.screenshot) {
+  transition: transform 700ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tile-interactive:hover {
+    transform: translate3d(0, -3px, 0);
+  }
+
+  .tile-interactive:hover :is(.tile-media, img.screenshot) {
+    transform: scale(1.025);
+  }
+}
+
+.tile-interactive:focus-visible {
+  transform: translate3d(0, -3px, 0);
+}
+
+/* Primary nav: an underline that grows from the middle */
+.nav-link::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-focus);
+  transform: scaleX(0);
+  opacity: 0.5;
+  transition:
+    transform var(--duration-base) var(--ease-snap),
+    opacity var(--duration-base) var(--ease-out);
+}
+
+.nav-link:is(:hover, :focus-visible)::after {
+  transform: scaleX(0.6);
+}
+
+.nav-link[aria-current="page"]::after {
+  transform: none;
+  opacity: 1;
+}
+
+/* Mobile menu: links stack in from the top when it opens */
+#mobile-nav:not([hidden]) .menu-item {
+  animation: motion-drop 420ms var(--ease-out) calc(var(--i, 0) * 45ms) both;
+  --travel-md: 10px;
+}
+
+/* Menu button: three bars fold into a cross */
+.menu-icon line {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform var(--duration-base) var(--ease-snap),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+[aria-expanded="true"] .menu-icon line:nth-child(1) {
+  transform: translateY(5px) rotate(45deg);
+}
+
+[aria-expanded="true"] .menu-icon line:nth-child(2) {
+  opacity: 0;
+  transform: scaleX(0.2);
+}
+
+[aria-expanded="true"] .menu-icon line:nth-child(3) {
+  transform: translateY(-5px) rotate(-45deg);
+}
+
+/* FAQ: the answer rises in as the panel opens, and the node clicks into place */
+.faq-answer {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.faq li[data-open="true"] .faq-answer {
+  opacity: 1;
+  transform: none;
+  transition-delay: 80ms;
+}
+
+.faq li[data-open="true"] .faq-node {
+  animation: motion-click 360ms var(--ease-snap);
+}
+
+@keyframes motion-click {
+  40% {
+    transform: scale(1.35) rotate(45deg);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * The logo: on hover the cube's three faces part along their isometric axes
+ * and snap back together (LogoMark sets data-play for one full run)
+ * ------------------------------------------------------------------------- */
+
+.logo-face {
+  transform-box: view-box;
+}
+
+.logo-core {
+  opacity: 0;
+}
+
+.logo-mark[data-play] .logo-face {
+  animation: var(--logo-anim) 720ms var(--ease-out) var(--logo-delay, 0ms) both;
+}
+
+.logo-mark[data-play] .logo-face--top {
+  --logo-anim: logo-top;
+}
+
+.logo-mark[data-play] .logo-face--left {
+  --logo-anim: logo-left;
+  --logo-delay: 40ms;
+}
+
+.logo-mark[data-play] .logo-face--right {
+  --logo-anim: logo-right;
+  --logo-delay: 80ms;
+}
+
+.logo-mark[data-play] .logo-core {
+  animation: logo-core 720ms var(--ease-out) 80ms both;
+}
+
+/* Apart (30%), hold, then pulled home past the mark and settled (the click) */
+@keyframes logo-top {
+  30%,
+  42% {
+    transform: translate(0, -8px);
+  }
+  68% {
+    transform: translate(0, 1.2px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes logo-left {
+  30%,
+  42% {
+    transform: translate(-6.9px, 4px);
+  }
+  68% {
+    transform: translate(1px, -0.6px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes logo-right {
+  30%,
+  42% {
+    transform: translate(6.9px, 4px);
+  }
+  68% {
+    transform: translate(-1px, -0.6px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* The badge brightens for a moment when the faces lock */
+@keyframes logo-core {
+  0%,
+  55% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Reduced motion: nothing travels; colour and focus feedback remain
+ * ------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal],
+  [data-reveal]::after,
+  [data-revealed] .eyebrow-rule,
+  .motion-route-in,
+  .tour-screen,
+  .tour-copy,
+  #mobile-nav .menu-item,
+  .logo-mark .logo-face,
+  .logo-mark .logo-core,
+  .faq-node {
+    animation: none !important;
+  }
+
+  [data-reveal]:not([data-revealed]) {
+    opacity: 1;
+  }
+
+  .arrow-nudge,
+  .tile-interactive,
+  .tile-interactive :is(.tile-media, img.screenshot),
+  .faq-answer {
+    transition: none;
+  }
+
+  .tile-interactive:is(:hover, :focus-visible),
+  .tile-interactive:hover :is(.tile-media, img.screenshot),
+  :is(a, button):is(:hover, :focus-visible) .arrow-nudge {
+    transform: none;
+  }
+
+  .faq-answer {
+    transform: none;
+  }
+}

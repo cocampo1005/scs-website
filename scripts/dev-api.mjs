@@ -24,13 +24,17 @@ if (!existsSync(configPath)) {
     `<?php
 
 // Local development config written by scripts/dev-api.mjs (gitignored).
+// With the 'file' transport and no Turnstile secret, the endpoint uses
+// Cloudflare's "always passes" test secret, matching the test site key that
+// \`npm run dev\` builds in. Every other setting has a default; see
+// config.example.php for the full list.
 return [
     'transport' => 'file',
     'allowed_origins' => ['http://localhost:5173', 'http://127.0.0.1:5173'],
     'ip_salt' => '${randomBytes(32).toString("hex")}',
     'subject_prefix' => '[local] ',
     'timezone' => 'America/New_York',
-    'limits' => ['per_client_per_hour' => 50, 'site_per_day' => 500],
+    'limits' => ['sends_per_client' => 50, 'sends_per_email' => 50, 'site_per_day' => 500],
 ];
 `
   );

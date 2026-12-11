@@ -21,11 +21,10 @@ DirectoryIndex index.html
   RewriteRule ^projects/?$ /work/street-cat-clinic? [R=301,L]
   RewriteCond %{QUERY_STRING} (^|&)case=(cat-solutions-305|meowmax)(&|$)
   RewriteRule ^projects/?$ /work/meowmax? [R=301,L]
-  RewriteCond %{QUERY_STRING} (^|&)case=let-me-style-your-career(&|$)
-  RewriteRule ^projects/?$ /work/let-me-style-your-career? [R=301,L]
-  RewriteCond %{QUERY_STRING} (^|&)case=bio-coatings-blast-it-off(&|$)
-  RewriteRule ^projects/?$ /work/bio-coatings-blast-it-off? [R=301,L]
   RewriteRule ^projects/?$ /work? [R=301,L]
+
+  # Case studies that were taken down (RETIRED_SLUGS in src/content/work.ts)
+  RewriteRule ^work/(let-me-style-your-career|bio-coatings-blast-it-off)/?$ /work [R=301,L]
 
   # Real files (assets, models, robots.txt, sitemap.xml) and folders as-is
   RewriteCond %{REQUEST_FILENAME} -f [OR]
@@ -34,7 +33,7 @@ DirectoryIndex index.html
 
   # Known app routes are served by the app (keep in sync with src/routes.ts)
   RewriteRule ^(services|work|about|contact|privacy|terms)/?$ /index.html [L]
-  RewriteRule ^work/(street-cat-clinic|meowmax|let-me-style-your-career|bio-coatings-blast-it-off)/?$ /index.html [L]
+  RewriteRule ^work/(street-cat-clinic|meowmax|solidbooks|weston-international-realty|mercury-arts-press|aronson-estates|bci-insurance)/?$ /index.html [L]
 </IfModule>
 
 # Anything else is a real 404; the app renders its Not Found page for it

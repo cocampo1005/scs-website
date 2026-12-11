@@ -1,57 +1,23 @@
-import type { CSSProperties, PointerEvent } from "react";
+import { useRef, type PointerEvent } from "react";
 import { useReducedMotion } from "framer-motion";
+import { BlockField } from "./BlockField";
 import { ArrowIcon, LinkButton } from "./ui/Button";
 import { Container, Eyebrow } from "./ui/Section";
 import { useInView } from "../hooks/useInView";
 import "./closing-cta.css";
 
-// A small network of nodes and orthogonal wires, in a 1200x480 box that is
-// cropped to the panel. Positions are on a 40 px grid so the wires read as
-// part of the engineering grid.
-const NODES: readonly [number, number][] = [
-  [120, 120], [320, 120], [320, 360], [560, 360], [80, 320], [1080, 120], [880, 120], [880, 360], [640, 80],
-  [1120, 320], [1000, 440], [200, 440],
-];
-const WIRES: readonly [number, number][] = [
-  [0, 1], [1, 2], [2, 3], [4, 2], [5, 6], [6, 7], [7, 3], [8, 6], [9, 7], [10, 7], [11, 2],
-];
-
-function orthogonal([ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]) {
-  return ax === bx || ay === by ? `M${ax} ${ay} L${bx} ${by}` : `M${ax} ${ay} V${by} H${bx}`;
-}
-
-function NodeField({ active }: { active: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className="cta-field absolute inset-0 h-full w-full"
-      viewBox="0 0 1200 480"
-      preserveAspectRatio="xMidYMid slice"
-      data-active={active}
-    >
-      {WIRES.map(([a, b], i) => (
-        <path key={i} d={orthogonal(NODES[a]!, NODES[b]!)} className="cta-wire" style={{ "--i": i } as CSSProperties} />
-      ))}
-      {NODES.map(([x, y], i) => (
-        <g key={i} className="cta-node" style={{ "--i": i } as CSSProperties}>
-          <circle cx={x} cy={y} r="14" className="cta-node-halo" />
-          <circle cx={x} cy={y} r="3" className="cta-node-core" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 // The pointer spotlight is written straight to CSS variables: no state, no re-render
 function trackPointer(e: PointerEvent<HTMLElement>) {
   const r = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty("--x", `${((e.clientX - r.left) / r.width) * 100}%`);
-  e.currentTarget.style.setProperty("--y", `${((e.clientY - r.top) / r.height) * 100}%`);
+  e.currentTarget.style.setProperty("--x", `${e.clientX - r.left}px`);
+  e.currentTarget.style.setProperty("--y", `${e.clientY - r.top}px`);
+  e.currentTarget.dataset.pointer = "true";
 }
 
 /**
- * The closing invitation at the end of most pages: a full-width panel with a
- * quietly animated node network, a pointer-reactive glow and two actions.
+ * The closing invitation at the end of most pages: a full-width panel whose
+ * engineering grid lights up under the pointer and fills with pieces that
+ * snap into its cells, with two actions.
  */
 export function ClosingCta({
   eyebrow = "Let's build your solution",
@@ -68,16 +34,23 @@ export function ClosingCta({
 }) {
   const reducedMotion = Boolean(useReducedMotion());
   const [ref, inView] = useInView<HTMLElement>();
+  const panelRef = useRef<HTMLDivElement>(null);
   return (
     <section ref={ref} aria-labelledby="cta-heading" className="pb-16 md:pb-24 lg:pb-[100px]">
       <Container>
         <div
+          ref={panelRef}
           className="cta-panel relative isolate overflow-hidden rounded-[var(--radius-tile)] border border-[rgb(232_121_249/0.3)] px-5 py-14 text-center sm:px-10 sm:py-20 lg:py-24"
           onPointerMove={reducedMotion ? undefined : trackPointer}
+          onPointerLeave={(e) => {
+            e.currentTarget.dataset.pointer = "false";
+          }}
         >
           <div aria-hidden="true" className="cta-glow absolute inset-0 -z-10" />
           <div aria-hidden="true" className="grid-motif absolute inset-0 -z-10 opacity-60 [mask-image:radial-gradient(ellipse_70%_90%_at_50%_50%,#000,transparent)]" />
-          <NodeField active={inView && !reducedMotion} />
+          {/* The same grid, lit in a patch around the pointer */}
+          <div aria-hidden="true" className="cta-grid-lit grid-motif absolute inset-0 -z-10" />
+          <BlockField hostRef={panelRef} active={inView && !reducedMotion} still={inView && reducedMotion} className="cta-blocks absolute inset-0 h-full w-full" />
           <div className="relative mx-auto flex max-w-[760px] flex-col items-center gap-5">
             <Eyebrow rule tone="fuchsia">
               {eyebrow}

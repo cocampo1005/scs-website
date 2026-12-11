@@ -38,9 +38,16 @@ final class SmtpTransport implements MailTransport
             $mail->setFrom($this->from['address'], $this->from['name'] ?? '', false);
             $mail->addAddress($this->to['address'], $this->to['name'] ?? '');
             $mail->addReplyTo($message->replyToAddress, $message->replyToName);
-            $mail->isHTML(false);
             $mail->Subject = $message->subject;
-            $mail->Body = $message->textBody;
+            if ($message->htmlBody !== '') {
+                // multipart/alternative: clients that can't or won't show HTML get the text
+                $mail->isHTML(true);
+                $mail->Body = $message->htmlBody;
+                $mail->AltBody = $message->textBody;
+            } else {
+                $mail->isHTML(false);
+                $mail->Body = $message->textBody;
+            }
 
             $mail->send();
         } catch (PHPMailerException $e) {
@@ -86,6 +93,8 @@ final class SmtpTransport implements MailTransport
         $mail->Password = $this->smtp['password'];
         $mail->Timeout = $this->smtp['timeout'] ?? 10;
         $mail->CharSet = PHPMailer::CHARSET_UTF8;
+        // Keeps every line short however long the HTML is (SMTP allows 998 characters)
+        $mail->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
         $mail->XMailer = null;
 
         // Server replies and command verbs only; PHPMailer hides credentials at

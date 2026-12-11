@@ -7,13 +7,20 @@ export const CONTACT_ENDPOINT = "/api/contact";
 export type ContactPayload = {
   name: string;
   email: string;
+  company?: string;
+  service: string;
   message: string;
   phone?: { digits: string; dialCode: string; display: string } | null;
+  /** The visitor confirmed the message is about our services, not a solicitation */
+  confirm: boolean;
+  /** Cloudflare Turnstile token; the server checks it before anything is sent */
+  turnstileToken: string;
   website?: string;
   elapsedMs?: number;
 };
 
-export type ContactError = "validation" | "rate_limited" | "unavailable" | "timeout" | "network";
+/** `verification`: the Turnstile token was missing, expired, already used or rejected */
+export type ContactError = "validation" | "verification" | "rate_limited" | "unavailable" | "timeout" | "network";
 
 export type ContactResult =
   | { ok: true }
@@ -21,11 +28,11 @@ export type ContactResult =
 
 type ResponseBody = { ok?: unknown; error?: unknown; fields?: unknown; retryAfter?: unknown } | null;
 
-const KNOWN_ERRORS = new Set<ContactError>(["validation", "rate_limited", "unavailable"]);
+const KNOWN_ERRORS = new Set<ContactError>(["validation", "verification", "rate_limited", "unavailable"]);
 
 export async function sendContactMessage(
   payload: ContactPayload,
-  { timeoutMs = 15000 }: { timeoutMs?: number } = {},
+  { timeoutMs = 20000 }: { timeoutMs?: number } = {},
 ): Promise<ContactResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

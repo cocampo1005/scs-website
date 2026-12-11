@@ -7,7 +7,14 @@ const json = (status, body, headers = {}) =>
     headers: { "Content-Type": "application/json", ...headers },
   });
 
-const payload = { name: "Jane", email: "jane@example.com", message: "Hello there, world" };
+const payload = {
+  name: "Jane",
+  email: "jane@example.com",
+  service: "custom-software",
+  message: "Hello there, world",
+  confirm: true,
+  turnstileToken: "token-123",
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -44,6 +51,15 @@ describe("sendContactMessage", () => {
       error: "rate_limited",
       retryAfter: 1200,
     });
+  });
+
+  it("reports a failed security check so the form can ask for a new one", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(403, { ok: false, error: "verification" })));
+    await expect(sendContactMessage(payload)).resolves.toEqual({ ok: false, error: "verification" });
+
+    // A 403 for another reason (wrong origin) is not a verification problem
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(403, { ok: false, error: "forbidden" })));
+    await expect(sendContactMessage(payload)).resolves.toEqual({ ok: false, error: "unavailable" });
   });
 
   it("treats server errors and non-JSON responses as unavailable", async () => {
